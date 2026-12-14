@@ -37,6 +37,14 @@ The login endpoints and health check are public. All other endpoints require aut
 | PATCH | `/api/admin/elections/{electionId}/open` | `ELECTION_OPEN` |
 | PATCH | `/api/admin/elections/{electionId}/close` | `ELECTION_CLOSE` |
 | PATCH | `/api/admin/elections/{electionId}/cancel` | `ELECTION_CANCEL` |
+| POST | `/api/admin/elections/{electionId}/positions` | `ELECTION_POSITION_CREATE` |
+| GET | `/api/elections/{electionId}/positions` | `ELECTION_POSITION_VIEW` |
+| GET | `/api/elections/{electionId}/positions/{positionId}` | `ELECTION_POSITION_VIEW` |
+| PATCH | `/api/admin/elections/{electionId}/positions/{positionId}` | `ELECTION_POSITION_UPDATE` |
+| DELETE | `/api/admin/elections/{electionId}/positions/{positionId}` | `ELECTION_POSITION_DELETE` |
+| POST | `/api/admin/elections/{electionId}/positions/{positionId}/candidates` | `ELECTION_CANDIDATE_ASSIGN` |
+| GET | `/api/elections/{electionId}/positions/{positionId}/candidates` | `ELECTION_CANDIDATE_VIEW` |
+| DELETE | `/api/admin/elections/{electionId}/positions/{positionId}/candidates/{contestantId}` | `ELECTION_CANDIDATE_REMOVE` |
 | GET | `/actuator/health` | Public |
 
 Administrative permissions are granted to authorized admins (or a super admin) and are checked independently of authentication.
@@ -507,6 +515,64 @@ Expected status: `200 OK` when the service is healthy. This is a Spring Actuator
   }
 }
 ```
+
+## Election positions and candidates
+
+Positions can be created and modified only while an election is in `DRAFT` or `PUBLISHED` status.
+
+### Create a position
+
+`POST {{baseUrl}}/api/admin/elections/{{electionId}}/positions` — `ELECTION_POSITION_CREATE`
+
+```json
+{
+  "name": "President",
+  "description": "Leads the student council"
+}
+```
+
+Position names are trimmed, whitespace-normalized, and unique within an election.
+
+### Update or delete a position
+
+`PATCH {{baseUrl}}/api/admin/elections/{{electionId}}/positions/{{positionId}}`
+
+```json
+{
+  "name": "Vice President",
+  "description": "Supports the council president"
+}
+```
+
+`DELETE {{baseUrl}}/api/admin/elections/{{electionId}}/positions/{{positionId}}`
+
+A position cannot be deleted while contestants are assigned to it.
+
+### Assign a contestant
+
+`POST {{baseUrl}}/api/admin/elections/{{electionId}}/positions/{{positionId}}/candidates` — `ELECTION_CANDIDATE_ASSIGN`
+
+```json
+{
+  "contestantId": "<approved-contestant-application-uuid>"
+}
+```
+
+The contestant application must be `APPROVED`, the associated student account must be `ACTIVE`, and the contestant category must belong to the election. Duplicate assignments are rejected.
+
+### Retrieve positions and candidates
+
+- `GET /api/elections/{electionId}/positions` — `ELECTION_POSITION_VIEW`
+- `GET /api/elections/{electionId}/positions/{positionId}` — `ELECTION_POSITION_VIEW`
+- `GET /api/elections/{electionId}/positions/{positionId}/candidates` — `ELECTION_CANDIDATE_VIEW`
+
+Each position response includes `candidateCount`.
+
+### Remove a candidate assignment
+
+`DELETE {{baseUrl}}/api/admin/elections/{{electionId}}/positions/{{positionId}}/candidates/{{contestantId}}` — `ELECTION_CANDIDATE_REMOVE`
+
+Removal is allowed only while the election is in `DRAFT` or `PUBLISHED` status. It does not delete or reject the contestant application.
 
 ## Common errors
 

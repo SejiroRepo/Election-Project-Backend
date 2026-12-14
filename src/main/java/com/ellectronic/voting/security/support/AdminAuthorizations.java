@@ -19,6 +19,18 @@ public final class AdminAuthorizations {
     "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('ELECTION_CLOSE')";
   public static final String ELECTION_CANCEL =
     "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('ELECTION_CANCEL')";
+  public static final String ELECTION_POSITION_CREATE =
+    "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('ELECTION_POSITION_CREATE')";
+  public static final String ELECTION_POSITION_VIEW = "hasAuthority('ELECTION_POSITION_VIEW')";
+  public static final String ELECTION_POSITION_UPDATE =
+    "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('ELECTION_POSITION_UPDATE')";
+  public static final String ELECTION_POSITION_DELETE =
+    "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('ELECTION_POSITION_DELETE')";
+  public static final String ELECTION_CANDIDATE_ASSIGN =
+    "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('ELECTION_CANDIDATE_ASSIGN')";
+  public static final String ELECTION_CANDIDATE_VIEW = "hasAuthority('ELECTION_CANDIDATE_VIEW')";
+  public static final String ELECTION_CANDIDATE_REMOVE =
+    "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('ELECTION_CANDIDATE_REMOVE')";
 
   public static final String STUDENT_VIEW =
     "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('STUDENT_VIEW')";

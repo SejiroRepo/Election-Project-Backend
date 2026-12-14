@@ -86,6 +86,8 @@ public class SecurityDataInitializer implements CommandLineRunner{
           PermissionName.STUDENT_VIEW,
           PermissionName.ELECTION_VIEW,
           PermissionName.ELECTION_CATEGORY_VIEW,
+          PermissionName.ELECTION_POSITION_VIEW,
+          PermissionName.ELECTION_CANDIDATE_VIEW,
           PermissionName.STUDENT_CAST_VOTE,
           PermissionName.VOTE_CONFIRMATION_VIEW,
           PermissionName.ELECTION_RESULTS_VIEW,
@@ -99,6 +101,8 @@ public class SecurityDataInitializer implements CommandLineRunner{
           PermissionName.CONTESTANT_VIEW,
           PermissionName.ELECTION_VIEW,
           PermissionName.ELECTION_CATEGORY_VIEW,
+          PermissionName.ELECTION_POSITION_VIEW,
+          PermissionName.ELECTION_CANDIDATE_VIEW,
           PermissionName.ELECTION_RESULTS_VIEW,
           PermissionName.DASHBOARD_VIEW
         )
@@ -128,6 +132,13 @@ public class SecurityDataInitializer implements CommandLineRunner{
           PermissionName.ELECTION_CANCEL,
           PermissionName.ELECTION_CATEGORY_CREATE,
           PermissionName.ELECTION_CATEGORY_VIEW,
+          PermissionName.ELECTION_POSITION_CREATE,
+          PermissionName.ELECTION_POSITION_VIEW,
+          PermissionName.ELECTION_POSITION_UPDATE,
+          PermissionName.ELECTION_POSITION_DELETE,
+          PermissionName.ELECTION_CANDIDATE_ASSIGN,
+          PermissionName.ELECTION_CANDIDATE_VIEW,
+          PermissionName.ELECTION_CANDIDATE_REMOVE,
 
           PermissionName.DASHBOARD_VIEW,
           PermissionName.REPORTS_VIEW,
