@@ -45,6 +45,11 @@ The login endpoints and health check are public. All other endpoints require aut
 | POST | `/api/admin/elections/{electionId}/positions/{positionId}/candidates` | `ELECTION_CANDIDATE_ASSIGN` |
 | GET | `/api/elections/{electionId}/positions/{positionId}/candidates` | `ELECTION_CANDIDATE_VIEW` |
 | DELETE | `/api/admin/elections/{electionId}/positions/{positionId}/candidates/{contestantId}` | `ELECTION_CANDIDATE_REMOVE` |
+| GET | `/api/student/elections/available` | `ELECTION_VIEW` |
+| GET | `/api/student/elections/{electionId}/ballot` | `ELECTION_VIEW` |
+| POST | `/api/student/elections/{electionId}/votes` | `STUDENT_CAST_VOTE` |
+| GET | `/api/student/elections/{electionId}/voting-status` | `VOTE_CONFIRMATION_VIEW` |
+| GET | `/api/student/elections/{electionId}/vote-confirmation` | `VOTE_CONFIRMATION_VIEW` |
 | GET | `/actuator/health` | Public |
 
 Administrative permissions are granted to authorized admins (or a super admin) and are checked independently of authentication.
@@ -573,6 +578,74 @@ Each position response includes `candidateCount`.
 `DELETE {{baseUrl}}/api/admin/elections/{{electionId}}/positions/{{positionId}}/candidates/{{contestantId}}` — `ELECTION_CANDIDATE_REMOVE`
 
 Removal is allowed only while the election is in `DRAFT` or `PUBLISHED` status. It does not delete or reject the contestant application.
+
+## Student voting
+
+Student voting endpoints derive the voter from the JWT-authenticated security context. The requester must have the `STUDENT` role and an `ACTIVE` account. `CONTESTANT` users remain eligible to vote when they also have the `STUDENT` role. Admin and super-admin accounts are not eligible to cast student votes.
+
+### Available elections
+
+`GET {{baseUrl}}/api/student/elections/available` — `ELECTION_VIEW`
+
+Returns elections that are `ONGOING` and whose configured voting period contains the current time. Each item includes a per-student `hasParticipated` value.
+
+### Retrieve a ballot
+
+`GET {{baseUrl}}/api/student/elections/{{electionId}}/ballot` — `ELECTION_VIEW`
+
+The response contains public candidate display names only. It does not include matriculation numbers, voter documents, private student fields, internal IDs for storage relationships, or previous candidate selections.
+
+### Submit votes
+
+`POST {{baseUrl}}/api/student/elections/{{electionId}}/votes` — `STUDENT_CAST_VOTE`
+
+```json
+{
+  "selections": [
+    {
+      "positionId": "00000000-0000-0000-0000-000000000001",
+      "contestantId": "00000000-0000-0000-0000-000000000002"
+    }
+  ]
+}
+```
+
+Selections are optional per position. An empty `selections` list is allowed and represents an abstention. Duplicate positions are rejected. Each contestant must be approved, assigned to the selected position, belong to a category in the election, and have an active student account.
+
+A successful submission returns a random confirmation reference:
+
+```json
+{
+  "success": true,
+  "message": "Your vote has been successfully recorded",
+  "data": {
+    "electionId": "00000000-0000-0000-0000-000000000010",
+    "confirmationReference": "VOTE-random-url-safe-reference",
+    "participatedAt": "2026-12-14T10:00:00",
+    "message": "Your vote has been successfully recorded."
+  },
+  "timestamp": "2026-12-14T10:00:00"
+}
+```
+
+### Voting status and confirmation
+
+- `GET /api/student/elections/{electionId}/voting-status` — `VOTE_CONFIRMATION_VIEW`
+- `GET /api/student/elections/{electionId}/vote-confirmation` — `VOTE_CONFIRMATION_VIEW`
+
+Status and confirmation responses contain no candidate selections. Confirmation is only returned for the authenticated student's own participation record.
+
+### Ballot secrecy and integrity
+
+The database separates `election_participations`, `election_ballots`, and `ballot_selections`:
+
+- `election_participations` links a student to an election only and stores the public confirmation reference and participation time.
+- `election_ballots` links only to an election and has no voter foreign key.
+- `ballot_selections` links a ballot to a position and contestant, with no voter or participation foreign key.
+
+This prevents ordinary application queries from joining a voter to their selections. It does not provide cryptographic anonymity or eliminate infrastructure-level correlation risks from timestamps, database access, backups, or application logs.
+
+A database unique constraint on `(election_id, voter_id)` prevents duplicate participation. Election and participation writes are transactionally ordered, the election is pessimistically locked during submission, and database constraint violations are translated to a conflict response. An empty or invalid selection batch is not committed.
 
 ## Common errors
 

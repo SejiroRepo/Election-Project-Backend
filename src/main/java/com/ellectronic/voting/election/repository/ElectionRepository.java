@@ -34,4 +34,14 @@ public interface ElectionRepository extends JpaRepository<Election, UUID> {
   @EntityGraph(attributePaths = "categories")
   @Query("select e from Election e where e.status = :status and e.status <> com.ellectronic.voting.election.enums.ElectionStatus.DRAFT")
   Page<Election> findVisibleByStatus(@Param("status") ElectionStatus status, Pageable pageable);
+
+  @EntityGraph(attributePaths = "categories")
+  @Query("""
+    select e from Election e
+    where e.status = com.ellectronic.voting.election.enums.ElectionStatus.ONGOING
+      and e.startDate <= :now
+      and e.endDate >= :now
+    order by e.startDate asc
+    """)
+  java.util.List<Election> findAvailableForVoting(@Param("now") java.time.LocalDateTime now);
 }
