@@ -1,0 +1,40 @@
+package com.ellectronic.voting.security.support;
+
+public final class AdminAuthorizations {
+
+  public static final String ELECTION_CATEGORY_CREATE =
+    "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('ELECTION_CATEGORY_CREATE')";
+
+  public static final String ELECTION_CATEGORY_VIEW = "hasAuthority('ELECTION_CATEGORY_VIEW')";
+  public static final String ELECTION_VIEW = "hasAuthority('ELECTION_VIEW')";
+  public static final String ELECTION_CREATE =
+    "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('ELECTION_CREATE')";
+  public static final String ELECTION_UPDATE =
+    "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('ELECTION_UPDATE')";
+  public static final String ELECTION_PUBLISH =
+    "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('ELECTION_PUBLISH')";
+  public static final String ELECTION_OPEN =
+    "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('ELECTION_OPEN')";
+  public static final String ELECTION_CLOSE =
+    "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('ELECTION_CLOSE')";
+  public static final String ELECTION_CANCEL =
+    "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('ELECTION_CANCEL')";
+
+  public static final String STUDENT_VIEW =
+    "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('STUDENT_VIEW')";
+
+  public static final String STUDENT_APPROVE =
+    "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('STUDENT_APPROVE')";
+
+  public static final String STUDENT_REJECT =
+    "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('STUDENT_REJECT')";
+
+  public static final String CONTESTANT_APPROVE =
+    "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('CONTESTANT_APPROVE')";
+
+  public static final String CONTESTANT_REJECT =
+    "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('CONTESTANT_REJECT')";
+
+  private AdminAuthorizations() {
+  }
+}

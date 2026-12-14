@@ -47,10 +47,14 @@ public final class TestUsers {
   }
 
   public static void assignId(User user, UUID id) {
-    try {
-      Field field = User.class.getDeclaredField("id");
+    assignField(user, "id", id);
+  }
+
+  public static void assignField(Object target, String fieldName, Object value) {
+        try {
+      Field field = target.getClass().getDeclaredField(fieldName);
       field.setAccessible(true);
-      field.set(user, id);
+      field.set(target, value);
     } catch (ReflectiveOperationException exception) {
       throw new IllegalStateException(exception);
     }

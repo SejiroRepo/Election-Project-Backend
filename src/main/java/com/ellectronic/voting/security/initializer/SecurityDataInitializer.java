@@ -85,6 +85,7 @@ public class SecurityDataInitializer implements CommandLineRunner{
         EnumSet.of(
           PermissionName.STUDENT_VIEW,
           PermissionName.ELECTION_VIEW,
+          PermissionName.ELECTION_CATEGORY_VIEW,
           PermissionName.STUDENT_CAST_VOTE,
           PermissionName.VOTE_CONFIRMATION_VIEW,
           PermissionName.ELECTION_RESULTS_VIEW,
@@ -97,6 +98,7 @@ public class SecurityDataInitializer implements CommandLineRunner{
         EnumSet.of(
           PermissionName.CONTESTANT_VIEW,
           PermissionName.ELECTION_VIEW,
+          PermissionName.ELECTION_CATEGORY_VIEW,
           PermissionName.ELECTION_RESULTS_VIEW,
           PermissionName.DASHBOARD_VIEW
         )
@@ -120,6 +122,12 @@ public class SecurityDataInitializer implements CommandLineRunner{
           PermissionName.ELECTION_UPDATE,
           PermissionName.ELECTION_DELETE,
           PermissionName.ELECTION_MANAGE,
+          PermissionName.ELECTION_PUBLISH,
+          PermissionName.ELECTION_OPEN,
+          PermissionName.ELECTION_CLOSE,
+          PermissionName.ELECTION_CANCEL,
+          PermissionName.ELECTION_CATEGORY_CREATE,
+          PermissionName.ELECTION_CATEGORY_VIEW,
 
           PermissionName.DASHBOARD_VIEW,
           PermissionName.REPORTS_VIEW,

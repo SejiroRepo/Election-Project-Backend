@@ -1,6 +1,7 @@
 package com.ellectronic.voting.auth.entity;
 
 import com.ellectronic.voting.common.enums.AccountStatus;
+import com.ellectronic.voting.common.enums.RoleName;
 import com.ellectronic.voting.security.entity.Permission;
 import com.ellectronic.voting.security.entity.Role;
 import jakarta.persistence.*;
@@ -57,6 +58,7 @@ public class User{
   private boolean passwordChangeRequired = false;
 
   @ManyToMany
+  @Fetch(FetchMode.SUBSELECT)
   @JoinTable(
     name = "user_roles",
     joinColumns = @JoinColumn(name = "user_id"),
@@ -109,6 +111,19 @@ public class User{
 
   public void removeRole(Role role) {
       this.roles.remove(role);
+  }
+
+  public boolean hasRole(RoleName roleName) {
+      return roles.stream().anyMatch(role -> role.getName() == roleName);
+  }
+
+  public boolean hasAnyRole(RoleName... roleNames) {
+      for (RoleName roleName : roleNames) {
+        if (hasRole(roleName)) {
+          return true;
+        }
+      }
+      return false;
   }
 
   public void addPermission(Permission permission) {

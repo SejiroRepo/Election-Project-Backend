@@ -1,0 +1,545 @@
+{
+  "info": {
+    "_postman_id": "4b9e6321-95c3-4f4c-9ed2-49ee7bb1a3e2",
+    "name": "Student Vote API",
+    "description": "Requests for every HTTP endpoint currently exposed by this application. Set baseUrl to the running server (default http://localhost:8085). Login requests save accessToken to the collection variable token. Protected requests use that token as a Bearer token. Replace sample values and select a real school ID image for student registration. See API_POSTMAN_GUIDE.md for endpoint payloads, response structures, and access notes.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8085"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "contestantId",
+      "value": ""
+    },
+    {
+      "key": "categoryId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register student",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "request",
+                  "value": "{\"firstName\":\"Ada\",\"lastName\":\"Lovelace\",\"matricNumber\":\"STU/2026/001\",\"email\":\"ada@example.edu\",\"password\":\"ChangeMe123!\"}",
+                  "contentType": "application/json",
+                  "type": "text"
+                },
+                {
+                  "key": "schoolIdImage",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/student-register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "student-register"
+              ]
+            },
+            "description": "Public. Send multipart/form-data with request as an application/json part and schoolIdImage as a JPEG, PNG, or WebP file (maximum 5 MB). Example request JSON: {\"firstName\":\"Ada\",\"lastName\":\"Lovelace\",\"matricNumber\":\"STU/2026/001\",\"email\":\"ada@example.edu\",\"password\":\"ChangeMe123!\"}. Expected 201 response (not wrapped in ApiResponse): {\"userId\":\"<uuid>\",\"matricNumber\":\"STU/2026/001\",\"email\":\"ada@example.edu\",\"accountStatus\":\"PENDING\",\"createdAt\":\"<ISO date-time>\",\"message\":\"Registration submitted successfully. Await admin verification.\"}. This request saves userId from a successful response."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.userId) pm.collectionVariables.set('userId', body.userId);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student login",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matricNumber\": \"STU/2026/001\",\n  \"password\": \"ChangeMe123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/student-login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "student-login"
+              ]
+            },
+            "description": "Public. Expected 200 response: {\"success\":true,\"message\":\"Login successful\",\"data\":{\"accessToken\":\"<jwt>\",\"tokenType\":\"Bearer\",\"user\":{\"id\":\"<uuid>\",\"firstName\":\"Ada\",\"lastName\":\"Lovelace\",\"email\":\"ada@example.edu\",\"matricNumber\":\"STU/2026/001\",\"accountStatus\":\"ACTIVE\",\"passwordChangeRequired\":false,\"roles\":[\"STUDENT\"],\"permissions\":[\"...\"]}},\"timestamp\":\"<ISO date-time>\"}. On success, accessToken is saved to collection variable token for protected requests. Pending/rejected accounts may not be able to log in."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.data && body.data.accessToken) pm.collectionVariables.set('token', body.data.accessToken);",
+                  "  if (body.data && body.data.user && body.data.user.id) pm.collectionVariables.set('userId', body.data.user.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin login",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@example.edu\",\n  \"password\": \"YourAdminPassword123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/admin-login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "admin-login"
+              ]
+            },
+            "description": "Public. Expected 200 response: {\"success\":true,\"message\":\"Login successful\",\"data\":{\"accessToken\":\"<jwt>\",\"tokenType\":\"Bearer\",\"user\":{\"id\":\"<uuid>\",\"firstName\":\"Admin\",\"lastName\":\"User\",\"email\":\"admin@example.edu\",\"matricNumber\":null,\"accountStatus\":\"ACTIVE\",\"passwordChangeRequired\":false,\"roles\":[\"ADMIN\"],\"permissions\":[\"...\"]}},\"timestamp\":\"<ISO date-time>\"}. On success, accessToken and user.id are saved as token and userId collection variables."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.data && body.data.accessToken) pm.collectionVariables.set('token', body.data.accessToken);",
+                  "  if (body.data && body.data.user && body.data.user.id) pm.collectionVariables.set('userId', body.data.user.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change password",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"TemporaryPassword123!\",\n  \"newPassword\": \"NewSecurePassword123!\",\n  \"confirmPassword\": \"NewSecurePassword123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/change-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "change-password"
+              ]
+            },
+            "description": "Requires a Bearer token. The new password must be 8–72 characters and match confirmPassword. Expected 200 response: {\"success\":true,\"message\":\"Password updated successfully\",\"data\":null,\"timestamp\":\"<ISO date-time>\"}."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Administrators",
+      "item": [
+        {
+          "name": "Create administrator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Jordan\",\n  \"lastName\": \"Admin\",\n  \"email\": \"jordan.admin@example.edu\",\n  \"roles\": [\"ADMIN\"],\n  \"permissions\": [\"STUDENT_VIEW\", \"STUDENT_APPROVE\", \"STUDENT_REJECT\", \"CONTESTANT_APPROVE\", \"CONTESTANT_REJECT\", \"ELECTION_CATEGORY_VIEW\", \"ELECTION_CATEGORY_CREATE\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admins",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admins"
+              ]
+            },
+            "description": "Requires a SUPER_ADMIN Bearer token. roles and permissions are optional enum arrays; valid role names are STUDENT, CONTESTANT, ADMIN, SUPER_ADMIN. Expected 201 response: {\"success\":true,\"message\":\"Administrator created successfully\",\"data\":{\"id\":\"<uuid>\",\"firstName\":\"Jordan\",\"lastName\":\"Admin\",\"email\":\"jordan.admin@example.edu\",\"roles\":[\"ADMIN\"],\"permissions\":[\"STUDENT_VIEW\"],\"accountStatus\":\"ACTIVE\",\"temporaryPassword\":\"<generated password>\",\"passwordChangeRequired\":true},\"timestamp\":\"<ISO date-time>\"}. Treat temporaryPassword as a credential."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student management",
+      "item": [
+        {
+          "name": "List students",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users?page=0&size=20&sortBy=createdAt&direction=DESC",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "PENDING",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "createdAt"
+                },
+                {
+                  "key": "direction",
+                  "value": "DESC"
+                }
+              ]
+            },
+            "description": "Requires ADMIN or SUPER_ADMIN with STUDENT_VIEW. Optional query parameters: status=PENDING|ACTIVE|SUSPENDED|REJECTED, page (zero-based), size (default 20, maximum 50), sortBy (createdAt, updatedAt, firstName, lastName, matricNumber, email, accountStatus), direction=ASC|DESC (default DESC). Expected 200 response: {\"success\":true,\"message\":\"Registered students retrieved successfully\",\"data\":{\"content\":[{\"id\":\"<uuid>\",\"firstName\":\"Ada\",\"lastName\":\"Lovelace\",\"matricNumber\":\"STU/2026/001\",\"email\":\"ada@example.edu\",\"accountStatus\":\"PENDING\",\"roles\":[\"STUDENT\"],\"createdAt\":\"<ISO date-time>\",\"updatedAt\":\"<ISO date-time>\"}],\"page\":0,\"size\":20,\"totalElements\":1,\"totalPages\":1},\"timestamp\":\"<ISO date-time>\"}."
+          }
+        },
+        {
+          "name": "Get student detail",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{userId}}"
+              ]
+            },
+            "description": "Requires ADMIN or SUPER_ADMIN with STUDENT_VIEW. Set userId from Register student or Student login, or use a UUID from List students. Expected 200 response: {\"success\":true,\"message\":\"User retrieved successfully\",\"data\":{\"id\":\"<uuid>\",\"firstName\":\"Ada\",\"lastName\":\"Lovelace\",\"matricNumber\":\"STU/2026/001\",\"email\":\"ada@example.edu\",\"accountStatus\":\"PENDING\",\"roles\":[\"STUDENT\"],\"createdAt\":\"<ISO date-time>\",\"updatedAt\":\"<ISO date-time>\",\"verificationDocument\":{\"documentId\":\"<uuid>\",\"contentType\":\"image/png\",\"fileSize\":12345,\"uploadedAt\":\"<ISO date-time>\"},\"contestantApplication\":null},\"timestamp\":\"<ISO date-time>\"}. Nested verificationDocument and contestantApplication may be null."
+          }
+        },
+        {
+          "name": "Approve student",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{userId}}",
+                "approve"
+              ]
+            },
+            "description": "Requires ADMIN or SUPER_ADMIN with STUDENT_APPROVE. No request body. Expected 200 response: {\"success\":true,\"message\":\"Student registration approved\",\"data\":{\"userId\":\"<uuid>\",\"accountStatus\":\"ACTIVE\",\"updatedAt\":\"<ISO date-time>\",\"reviewedBy\":{\"id\":\"<uuid>\",\"firstName\":\"Admin\",\"lastName\":\"User\",\"displayName\":\"Admin User\"}},\"timestamp\":\"<ISO date-time>\"}."
+          }
+        },
+        {
+          "name": "Reject student",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Unable to verify the submitted student ID.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{userId}}",
+                "reject"
+              ]
+            },
+            "description": "Requires ADMIN or SUPER_ADMIN with STUDENT_REJECT. Body is optional; if supplied, reason is optional and limited to 500 characters. Expected 200 response: {\"success\":true,\"message\":\"Student registration rejected\",\"data\":{\"userId\":\"<uuid>\",\"accountStatus\":\"REJECTED\",\"updatedAt\":\"<ISO date-time>\",\"reviewedBy\":{\"id\":\"<uuid>\",\"firstName\":\"Admin\",\"lastName\":\"User\",\"displayName\":\"Admin User\"}},\"timestamp\":\"<ISO date-time>\"}."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Contestant review",
+      "item": [
+        {
+          "name": "Approve contestant application",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/contestants/{{contestantId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "contestants",
+                "{{contestantId}}",
+                "approve"
+              ]
+            },
+            "description": "Requires ADMIN or SUPER_ADMIN with CONTESTANT_APPROVE. No request body. Set contestantId to an existing contestant application UUID (available as contestantApplication.id on a student detail where one exists). Expected 200 response: {\"success\":true,\"message\":\"Contestant application approved\",\"data\":{\"id\":\"<uuid>\",\"userId\":\"<uuid>\",\"status\":\"APPROVED\",\"electionCategory\":{\"id\":\"<uuid>\",\"name\":\"President\"},\"submittedAt\":\"<ISO date-time>\",\"reviewedAt\":\"<ISO date-time>\",\"reviewedBy\":{\"id\":\"<uuid>\",\"firstName\":\"Admin\",\"lastName\":\"User\",\"displayName\":\"Admin User\"},\"rejectionReason\":null},\"timestamp\":\"<ISO date-time>\"}."
+          }
+        },
+        {
+          "name": "Reject contestant application",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Application does not meet the eligibility requirements.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/contestants/{{contestantId}}/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "contestants",
+                "{{contestantId}}",
+                "reject"
+              ]
+            },
+            "description": "Requires ADMIN or SUPER_ADMIN with CONTESTANT_REJECT. Body is optional; if supplied, reason is optional and limited to 500 characters. Expected 200 response: {\"success\":true,\"message\":\"Contestant application rejected\",\"data\":{\"id\":\"<uuid>\",\"userId\":\"<uuid>\",\"status\":\"REJECTED\",\"electionCategory\":{\"id\":\"<uuid>\",\"name\":\"President\"},\"submittedAt\":\"<ISO date-time>\",\"reviewedAt\":\"<ISO date-time>\",\"reviewedBy\":{\"id\":\"<uuid>\",\"firstName\":\"Admin\",\"lastName\":\"User\",\"displayName\":\"Admin User\"},\"rejectionReason\":\"Application does not meet the eligibility requirements.\"},\"timestamp\":\"<ISO date-time>\"}."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Election categories",
+      "item": [
+        {
+          "name": "List election categories",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/election-categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "election-categories"
+              ]
+            },
+            "description": "Requires a Bearer token with ELECTION_CATEGORY_VIEW. Expected 200 response: {\"success\":true,\"message\":\"Election categories retrieved successfully\",\"data\":[{\"id\":\"<uuid>\",\"name\":\"President\",\"createdAt\":\"<ISO date-time>\",\"updatedAt\":\"<ISO date-time>\",\"createdBy\":{\"id\":\"<uuid>\",\"firstName\":\"Admin\",\"lastName\":\"User\",\"displayName\":\"Admin User\"}}],\"timestamp\":\"<ISO date-time>\"}. data is an array and may be empty."
+          }
+        },
+        {
+          "name": "Create election category",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"President\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/election-categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "election-categories"
+              ]
+            },
+            "description": "Requires ADMIN or SUPER_ADMIN with ELECTION_CATEGORY_CREATE. name is required and limited to 100 characters. Expected 201 response: {\"success\":true,\"message\":\"Election category created successfully\",\"data\":{\"id\":\"<uuid>\",\"name\":\"President\",\"createdAt\":\"<ISO date-time>\",\"updatedAt\":\"<ISO date-time>\",\"createdBy\":{\"id\":\"<uuid>\",\"firstName\":\"Admin\",\"lastName\":\"User\",\"displayName\":\"Admin User\"}},\"timestamp\":\"<ISO date-time>\"}."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.data && body.data.id) pm.collectionVariables.set('categoryId', body.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "System",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            },
+            "description": "Public. Expected 200 response is an Actuator health document, not ApiResponse. Top-level shape: {\"status\":\"UP\",\"components\":{\"db\":{\"status\":\"UP\",\"details\":{\"database\":\"...\",\"validationQuery\":\"...\"}},\"diskSpace\":{\"status\":\"UP\",\"details\":{\"total\":0,\"free\":0,\"threshold\":0}},\"ping\":{\"status\":\"UP\"}}}. Components/details depend on runtime configuration; a failing dependency may return status DOWN."
+          }
+        }
+      ]
+    }
+  ]
+}
