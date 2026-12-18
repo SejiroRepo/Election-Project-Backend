@@ -40,4 +40,23 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
         and r.name = com.ellectronic.voting.common.enums.RoleName.STUDENT
       """)
     long countEligibleStudents();
+
+    @Query("""
+      select distinct u
+      from User u
+      join u.roles r
+      where u.accountStatus = com.ellectronic.voting.common.enums.AccountStatus.ACTIVE
+        and r.name = :roleName
+      """)
+    java.util.List<User> findActiveUsersByRole(
+      @Param("roleName") com.ellectronic.voting.common.enums.RoleName roleName
+    );
+
+    @Query("""
+      select distinct u
+      from User u
+      join u.roles r
+      where u.accountStatus = com.ellectronic.voting.common.enums.AccountStatus.ACTIVE
+      """)
+    java.util.List<User> findActiveUsers();
 }

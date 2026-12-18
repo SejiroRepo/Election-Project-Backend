@@ -55,6 +55,12 @@ The login endpoints and health check are public. All other endpoints require aut
 | POST | `/api/admin/elections/{electionId}/results/publish` | `ELECTION_RESULTS_PUBLISH` |
 | GET | `/api/elections/{electionId}/results` | `ELECTION_RESULTS_VIEW` |
 | GET | `/api/admin/elections/{electionId}/participation-statistics` | `ELECTION_PARTICIPATION_VIEW` |
+| GET | `/api/notifications` | `NOTIFICATION_VIEW` |
+| PATCH | `/api/notifications/{notificationId}/read` | `NOTIFICATION_VIEW` |
+| PATCH | `/api/notifications/read-all` | `NOTIFICATION_VIEW` |
+| GET | `/api/notifications/unread-count` | `NOTIFICATION_VIEW` |
+| POST | `/api/admin/announcements` | `ANNOUNCEMENT_CREATE` |
+| GET | `/api/admin/announcements` | `ANNOUNCEMENT_VIEW` |
 | GET | `/actuator/health` | Public |
 
 Administrative permissions are granted to authorized admins (or a super admin) and are checked independently of authentication.
@@ -729,6 +735,42 @@ Example participation response:
   "timestamp": "2026-12-18T11:00:00"
 }
 ```
+
+## Notifications and announcements
+
+Authenticated users can manage in-app notifications with:
+
+- `GET /api/notifications?page=0&size=20&read=false`
+- `PATCH /api/notifications/{notificationId}/read`
+- `PATCH /api/notifications/read-all`
+- `GET /api/notifications/unread-count`
+
+The `read` query parameter is optional. Omit it to retrieve both read and unread notifications, or use `true` or `false` to filter. Notification responses include the notification ID, title, message, type, optional related resource type and ID, read status, and timestamps.
+
+Administrators create announcements with:
+
+`POST /api/admin/announcements`
+
+```json
+{
+  "title": "Election Voting Opens",
+  "message": "Voting for the student union election is now open.",
+  "recipientType": "ALL_STUDENTS",
+  "electionId": null
+}
+```
+
+Supported recipient types are `ALL_STUDENTS`, `ALL_CONTESTANTS`, `ALL_ADMINS`, `ALL_USERS`, and `ELECTION_PARTICIPANTS`. `ELECTION_PARTICIPANTS` requires an existing `electionId`. Administrator announcement history is available at `GET /api/admin/announcements`, with optional `recipientType`, `electionId`, `page`, and `size` filters.
+
+Automated notifications are generated after successful:
+
+- Student registration, approval, and rejection.
+- Contestant approval and rejection.
+- Administrator account creation.
+- Election publication, opening, and closing.
+- Election result publication.
+
+Election activity notifications are delivered to active students and contestants. Direct account notifications are delivered only to the affected account. Repeated events use database uniqueness keys and do not create duplicate notifications. Notification delivery occurs after the originating business transaction commits and does not roll back an already completed operation.
 
 ## Common errors
 

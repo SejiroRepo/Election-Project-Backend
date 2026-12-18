@@ -91,6 +91,7 @@ public class SecurityDataInitializer implements CommandLineRunner{
           PermissionName.STUDENT_CAST_VOTE,
           PermissionName.VOTE_CONFIRMATION_VIEW,
           PermissionName.ELECTION_RESULTS_VIEW,
+          PermissionName.NOTIFICATION_VIEW,
           PermissionName.CONTESTANT_APPLY
         )
       );
@@ -104,6 +105,7 @@ public class SecurityDataInitializer implements CommandLineRunner{
           PermissionName.ELECTION_POSITION_VIEW,
           PermissionName.ELECTION_CANDIDATE_VIEW,
           PermissionName.ELECTION_RESULTS_VIEW,
+          PermissionName.NOTIFICATION_VIEW,
           PermissionName.DASHBOARD_VIEW
         )
       );
@@ -146,7 +148,10 @@ public class SecurityDataInitializer implements CommandLineRunner{
 
           PermissionName.DASHBOARD_VIEW,
           PermissionName.REPORTS_VIEW,
-          PermissionName.NOTIFICATION_MANAGE
+          PermissionName.NOTIFICATION_MANAGE,
+          PermissionName.NOTIFICATION_VIEW,
+          PermissionName.ANNOUNCEMENT_CREATE,
+          PermissionName.ANNOUNCEMENT_VIEW
         )
       );
 

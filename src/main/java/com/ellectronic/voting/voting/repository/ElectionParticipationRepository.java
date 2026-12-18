@@ -18,6 +18,16 @@ public interface ElectionParticipationRepository
   long countByElectionId(UUID electionId);
 
   @Query("""
+    select distinct p.voter
+    from ElectionParticipation p
+    where p.election.id = :electionId
+      and p.voter.accountStatus = com.ellectronic.voting.common.enums.AccountStatus.ACTIVE
+    """)
+  java.util.List<com.ellectronic.voting.auth.entity.User> findActiveParticipants(
+    @Param("electionId") UUID electionId
+  );
+
+  @Query("""
     select count(distinct p)
     from ElectionParticipation p
     join p.voter.roles r

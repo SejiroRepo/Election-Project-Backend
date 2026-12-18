@@ -13,6 +13,10 @@ import com.ellectronic.voting.common.exception.ConflictException;
 import com.ellectronic.voting.common.exception.ResourceNotFoundException;
 import com.ellectronic.voting.security.service.CurrentUserService;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.ellectronic.voting.notification.enums.NotificationType;
+import com.ellectronic.voting.notification.event.NotificationRequestedEvent;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
@@ -23,6 +27,7 @@ public class StudentAccountReviewService {
   private final UserRepository userRepository;
   private final CurrentUserService currentUserService;
   private final AdminAuditService adminAuditService;
+  private final ApplicationEventPublisher eventPublisher;
 
   public StudentAccountReviewService(
     UserRepository userRepository,
@@ -32,6 +37,20 @@ public class StudentAccountReviewService {
     this.userRepository = userRepository;
     this.currentUserService = currentUserService;
     this.adminAuditService = adminAuditService;
+    this.eventPublisher = null;
+  }
+
+  @Autowired
+  public StudentAccountReviewService(
+    UserRepository userRepository,
+    CurrentUserService currentUserService,
+    AdminAuditService adminAuditService,
+    ApplicationEventPublisher eventPublisher
+  ) {
+    this.userRepository = userRepository;
+    this.currentUserService = currentUserService;
+    this.adminAuditService = adminAuditService;
+    this.eventPublisher = eventPublisher;
   }
 
   @Transactional
@@ -71,6 +90,25 @@ public class StudentAccountReviewService {
       saved.getId(),
       reason
     );
+
+    if (eventPublisher != null) {
+      NotificationType type = targetStatus == AccountStatus.ACTIVE
+        ? NotificationType.STUDENT_ACCOUNT_APPROVED
+        : NotificationType.STUDENT_ACCOUNT_REJECTED;
+      eventPublisher.publishEvent(new NotificationRequestedEvent(
+        saved.getId(),
+        targetStatus == AccountStatus.ACTIVE
+          ? "Student account approved"
+          : "Student account not approved",
+        targetStatus == AccountStatus.ACTIVE
+          ? "Your student account has been approved."
+          : "Your student account registration was rejected.",
+        type,
+        "USER",
+        saved.getId(),
+        type.name() + ":" + saved.getId()
+      ));
+    }
 
     return AccountReviewResponse.from(saved, reviewer);
   }

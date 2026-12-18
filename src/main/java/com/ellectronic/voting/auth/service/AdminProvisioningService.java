@@ -20,6 +20,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.ellectronic.voting.notification.enums.NotificationType;
+import com.ellectronic.voting.notification.event.NotificationRequestedEvent;
 
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
@@ -36,6 +40,7 @@ public class AdminProvisioningService {
   private final PermissionRepository permissionRepository;
   private final PasswordService passwordService;
   private final TemporaryPasswordGenerator temporaryPasswordGenerator;
+  private final ApplicationEventPublisher eventPublisher;
 
   public AdminProvisioningService(
     UserRepository userRepository,
@@ -49,6 +54,24 @@ public class AdminProvisioningService {
     this.permissionRepository = permissionRepository;
     this.passwordService = passwordService;
     this.temporaryPasswordGenerator = temporaryPasswordGenerator;
+    this.eventPublisher = null;
+  }
+
+  @Autowired
+  public AdminProvisioningService(
+    UserRepository userRepository,
+    RoleRepository roleRepository,
+    PermissionRepository permissionRepository,
+    PasswordService passwordService,
+    TemporaryPasswordGenerator temporaryPasswordGenerator,
+    ApplicationEventPublisher eventPublisher
+  ) {
+    this.userRepository = userRepository;
+    this.roleRepository = roleRepository;
+    this.permissionRepository = permissionRepository;
+    this.passwordService = passwordService;
+    this.temporaryPasswordGenerator = temporaryPasswordGenerator;
+    this.eventPublisher = eventPublisher;
   }
 
   @Transactional
@@ -89,6 +112,17 @@ public class AdminProvisioningService {
     User saved = userRepository.save(administrator);
 
     log.info("Created administrator account {}", saved.getId());
+    if (eventPublisher != null) {
+      eventPublisher.publishEvent(new NotificationRequestedEvent(
+        saved.getId(),
+        "Administrator account created",
+        "An administrator account has been created for you. Change your temporary password after your first login.",
+        NotificationType.ADMIN_ACCOUNT_CREATED,
+        "USER",
+        saved.getId(),
+        "ADMIN_ACCOUNT_CREATED:" + saved.getId()
+      ));
+    }
 
     return new AdminCreationResponse(
       saved.getId(),

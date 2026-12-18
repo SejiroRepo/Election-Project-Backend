@@ -26,6 +26,10 @@ import com.ellectronic.voting.voting.repository.ElectionParticipationRepository;
 import com.ellectronic.voting.voting.repository.ElectionResultRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.ellectronic.voting.notification.enums.NotificationType;
+import com.ellectronic.voting.notification.event.ElectionAnnouncementEvent;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -51,6 +55,7 @@ public class ElectionResultService {
   private final CurrentUserService currentUserService;
   private final AdminAuditService adminAuditService;
   private final Clock clock;
+  private final ApplicationEventPublisher eventPublisher;
 
   public ElectionResultService(
     ElectionRepository electionRepository,
@@ -74,6 +79,34 @@ public class ElectionResultService {
     this.currentUserService = currentUserService;
     this.adminAuditService = adminAuditService;
     this.clock = clock;
+    this.eventPublisher = null;
+  }
+
+  @Autowired
+  public ElectionResultService(
+    ElectionRepository electionRepository,
+    ElectionPositionRepository positionRepository,
+    ElectionPositionCandidateRepository candidateRepository,
+    BallotSelectionRepository selectionRepository,
+    ElectionParticipationRepository participationRepository,
+    ElectionResultRepository resultRepository,
+    UserRepository userRepository,
+    CurrentUserService currentUserService,
+    AdminAuditService adminAuditService,
+    Clock clock,
+    ApplicationEventPublisher eventPublisher
+  ) {
+    this.electionRepository = electionRepository;
+    this.positionRepository = positionRepository;
+    this.candidateRepository = candidateRepository;
+    this.selectionRepository = selectionRepository;
+    this.participationRepository = participationRepository;
+    this.resultRepository = resultRepository;
+    this.userRepository = userRepository;
+    this.currentUserService = currentUserService;
+    this.adminAuditService = adminAuditService;
+    this.clock = clock;
+    this.eventPublisher = eventPublisher;
   }
 
   @Transactional(readOnly = true)
@@ -136,6 +169,15 @@ public class ElectionResultService {
       electionId,
       null
     );
+    if (eventPublisher != null) {
+      eventPublisher.publishEvent(new ElectionAnnouncementEvent(
+        electionId,
+        "Election results published",
+        "Official results are now available for the election \"" + election.getTitle() + "\".",
+        NotificationType.ELECTION_RESULTS_PUBLISHED,
+        "ELECTION_RESULTS_PUBLISHED:" + electionId
+      ));
+    }
     return calculate(election);
   }
 

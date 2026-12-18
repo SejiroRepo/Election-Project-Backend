@@ -18,6 +18,10 @@ import com.ellectronic.voting.security.repository.RoleRepository;
 import com.ellectronic.voting.security.service.CurrentUserService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.ellectronic.voting.notification.enums.NotificationType;
+import com.ellectronic.voting.notification.event.NotificationRequestedEvent;
 
 import java.util.UUID;
 
@@ -28,6 +32,7 @@ public class ContestantReviewService {
   private final RoleRepository roleRepository;
   private final CurrentUserService currentUserService;
   private final AdminAuditService adminAuditService;
+  private final ApplicationEventPublisher eventPublisher;
 
   public ContestantReviewService(
     ContestantApplicationRepository contestantApplicationRepository,
@@ -39,6 +44,22 @@ public class ContestantReviewService {
     this.roleRepository = roleRepository;
     this.currentUserService = currentUserService;
     this.adminAuditService = adminAuditService;
+    this.eventPublisher = null;
+  }
+
+  @Autowired
+  public ContestantReviewService(
+    ContestantApplicationRepository contestantApplicationRepository,
+    RoleRepository roleRepository,
+    CurrentUserService currentUserService,
+    AdminAuditService adminAuditService,
+    ApplicationEventPublisher eventPublisher
+  ) {
+    this.contestantApplicationRepository = contestantApplicationRepository;
+    this.roleRepository = roleRepository;
+    this.currentUserService = currentUserService;
+    this.adminAuditService = adminAuditService;
+    this.eventPublisher = eventPublisher;
   }
 
   @Transactional
@@ -65,6 +86,12 @@ public class ContestantReviewService {
       saved.getId(),
       null
     );
+    publishContestantEvent(
+      student,
+      saved,
+      NotificationType.CONTESTANT_APPLICATION_APPROVED,
+      "Your contestant application was approved."
+    );
 
     return ContestantApplicationResponse.from(saved);
   }
@@ -85,8 +112,35 @@ public class ContestantReviewService {
       saved.getId(),
       reason
     );
+    publishContestantEvent(
+      saved.getUser(),
+      saved,
+      NotificationType.CONTESTANT_APPLICATION_REJECTED,
+      "Your contestant application was rejected."
+    );
 
     return ContestantApplicationResponse.from(saved);
+  }
+
+  private void publishContestantEvent(
+    User student,
+    ContestantApplication application,
+    NotificationType type,
+    String message
+  ) {
+    if (eventPublisher != null && student != null) {
+      eventPublisher.publishEvent(new NotificationRequestedEvent(
+        student.getId(),
+        type == NotificationType.CONTESTANT_APPLICATION_APPROVED
+          ? "Contestant application approved"
+          : "Contestant application rejected",
+        message,
+        type,
+        "CONTESTANT_APPLICATION",
+        application.getId(),
+        type.name() + ":" + application.getId()
+      ));
+    }
   }
 
   private ContestantApplication requirePendingApplication(UUID contestantId) {

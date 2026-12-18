@@ -23,6 +23,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.ellectronic.voting.notification.enums.NotificationType;
+import com.ellectronic.voting.notification.event.ElectionAnnouncementEvent;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -38,6 +42,7 @@ public class ElectionService {
   private final CurrentUserService currentUserService;
   private final AdminAuditService adminAuditService;
   private final Clock clock;
+  private final ApplicationEventPublisher eventPublisher;
 
   public ElectionService(
     ElectionRepository electionRepository,
@@ -51,6 +56,24 @@ public class ElectionService {
     this.currentUserService = currentUserService;
     this.adminAuditService = adminAuditService;
     this.clock = clock;
+    this.eventPublisher = null;
+  }
+
+  @Autowired
+  public ElectionService(
+    ElectionRepository electionRepository,
+    ElectionCategoryRepository electionCategoryRepository,
+    CurrentUserService currentUserService,
+    AdminAuditService adminAuditService,
+    Clock clock,
+    ApplicationEventPublisher eventPublisher
+  ) {
+    this.electionRepository = electionRepository;
+    this.electionCategoryRepository = electionCategoryRepository;
+    this.currentUserService = currentUserService;
+    this.adminAuditService = adminAuditService;
+    this.clock = clock;
+    this.eventPublisher = eventPublisher;
   }
 
   @Transactional
@@ -187,7 +210,14 @@ public class ElectionService {
     User administrator = currentUserService.requireAuthenticatedUser();
     election.publish(administrator, now);
     adminAuditService.record(administrator, AuditAction.ELECTION_PUBLISH, AdminAuditService.ELECTION, electionId, null);
-    return ElectionResponse.from(electionRepository.save(election));
+    Election saved = electionRepository.save(election);
+    publishElectionEvent(
+      saved,
+      "Election published",
+      "The election \"" + saved.getTitle() + "\" has been published.",
+      NotificationType.ELECTION_PUBLISHED
+    );
+    return ElectionResponse.from(saved);
   }
 
   @Transactional
@@ -208,7 +238,14 @@ public class ElectionService {
     User administrator = currentUserService.requireAuthenticatedUser();
     election.open(administrator, now);
     adminAuditService.record(administrator, AuditAction.ELECTION_OPEN, AdminAuditService.ELECTION, electionId, null);
-    return ElectionResponse.from(electionRepository.save(election));
+    Election saved = electionRepository.save(election);
+    publishElectionEvent(
+      saved,
+      "Voting opened",
+      "Voting is now open for the election \"" + saved.getTitle() + "\".",
+      NotificationType.ELECTION_VOTING_OPENED
+    );
+    return ElectionResponse.from(saved);
   }
 
   @Transactional
@@ -223,7 +260,14 @@ public class ElectionService {
     LocalDateTime now = LocalDateTime.now(clock);
     election.close(administrator, now);
     adminAuditService.record(administrator, AuditAction.ELECTION_CLOSE, AdminAuditService.ELECTION, electionId, null);
-    return ElectionResponse.from(electionRepository.save(election));
+    Election saved = electionRepository.save(election);
+    publishElectionEvent(
+      saved,
+      "Voting closed",
+      "Voting has closed for the election \"" + saved.getTitle() + "\".",
+      NotificationType.ELECTION_VOTING_CLOSED
+    );
+    return ElectionResponse.from(saved);
   }
 
   @Transactional
@@ -240,6 +284,23 @@ public class ElectionService {
     election.cancel(administrator, now);
     adminAuditService.record(administrator, AuditAction.ELECTION_CANCEL, AdminAuditService.ELECTION, electionId, null);
     return ElectionResponse.from(electionRepository.save(election));
+  }
+
+  private void publishElectionEvent(
+    Election election,
+    String title,
+    String message,
+    NotificationType type
+  ) {
+    if (eventPublisher != null) {
+      eventPublisher.publishEvent(new ElectionAnnouncementEvent(
+        election.getId(),
+        title,
+        message,
+        type,
+        type.name() + ":" + election.getId()
+      ));
+    }
   }
 
   private Set<ElectionCategory> resolveCategories(Set<UUID> categoryIds) {

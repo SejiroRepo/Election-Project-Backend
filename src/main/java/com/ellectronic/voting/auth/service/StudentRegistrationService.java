@@ -13,6 +13,10 @@ import com.ellectronic.voting.storage.service.FileStorageService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.ellectronic.voting.notification.enums.NotificationType;
+import com.ellectronic.voting.notification.event.NotificationRequestedEvent;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -30,6 +34,7 @@ public class StudentRegistrationService {
   private final UserRepository userRepository;
   private final FileStorageService fileStorageService;
   private final StudentRegistrationPersistenceService persistenceService;
+  private final ApplicationEventPublisher eventPublisher;
 
   public StudentRegistrationService(
     UserRepository userRepository,
@@ -39,6 +44,20 @@ public class StudentRegistrationService {
     this.userRepository = userRepository;
     this.fileStorageService = fileStorageService;
     this.persistenceService = persistenceService;
+    this.eventPublisher = null;
+  }
+
+  @Autowired
+  public StudentRegistrationService(
+    UserRepository userRepository,
+    FileStorageService fileStorageService,
+    StudentRegistrationPersistenceService persistenceService,
+    ApplicationEventPublisher eventPublisher
+  ) {
+    this.userRepository = userRepository;
+    this.fileStorageService = fileStorageService;
+    this.persistenceService = persistenceService;
+    this.eventPublisher = eventPublisher;
   }
 
   public StudentRegistrationResponse register(StudentRegistrationRequest request, MultipartFile schoolIdImage) {
@@ -66,6 +85,17 @@ public class StudentRegistrationService {
         request, matricNumber,
         email, storedFile
       );
+      if (eventPublisher != null) {
+        eventPublisher.publishEvent(new NotificationRequestedEvent(
+          savedUser.getId(),
+          "Registration submitted",
+          "Your student registration was submitted successfully and is awaiting approval.",
+          NotificationType.STUDENT_REGISTRATION_SUBMITTED,
+          "USER",
+          savedUser.getId(),
+          "STUDENT_REGISTRATION:" + savedUser.getId()
+        ));
+      }
 
       return new StudentRegistrationResponse(
         savedUser.getId(),
