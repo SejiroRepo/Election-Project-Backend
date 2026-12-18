@@ -2,6 +2,7 @@ package com.ellectronic.voting.audit.entity;
 
 import com.ellectronic.voting.auth.entity.User;
 import com.ellectronic.voting.common.enums.AuditAction;
+import com.ellectronic.voting.common.enums.AuditOutcome;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -43,6 +44,13 @@ public class AdminAuditLog {
   @Column(length = 500)
   private String reason;
 
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false, length = 20)
+  private AuditOutcome outcome = AuditOutcome.SUCCESS;
+
+  @Column(name = "safe_metadata", length = 1000)
+  private String safeMetadata;
+
   @Column(name = "occurred_at", nullable = false, updatable = false)
   private LocalDateTime occurredAt;
 
@@ -61,6 +69,24 @@ public class AdminAuditLog {
     this.targetEntityType = targetEntityType;
     this.targetEntityId = targetEntityId;
     this.reason = reason;
+  }
+
+  public AdminAuditLog(
+    User actor,
+    AuditAction action,
+    String targetEntityType,
+    UUID targetEntityId,
+    String reason,
+    AuditOutcome outcome,
+    String safeMetadata
+  ) {
+    this.actor = actor;
+    this.action = action;
+    this.targetEntityType = targetEntityType;
+    this.targetEntityId = targetEntityId;
+    this.reason = reason;
+    this.outcome = outcome;
+    this.safeMetadata = safeMetadata;
   }
 
   @PrePersist
@@ -95,4 +121,6 @@ public class AdminAuditLog {
   public LocalDateTime getOccurredAt() {
     return occurredAt;
   }
+  public AuditOutcome getOutcome() { return outcome; }
+  public String getSafeMetadata() { return safeMetadata; }
 }

@@ -16,6 +16,8 @@ import java.util.UUID;
 
 public interface ElectionRepository extends JpaRepository<Election, UUID> {
 
+  long countByStatus(ElectionStatus status);
+
   @Override
   @EntityGraph(attributePaths = {"categories", "createdBy", "updatedBy"})
   Optional<Election> findById(UUID id);

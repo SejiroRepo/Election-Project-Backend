@@ -24,6 +24,9 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.ellectronic.voting.notification.enums.NotificationType;
 import com.ellectronic.voting.notification.event.NotificationRequestedEvent;
+import com.ellectronic.voting.audit.service.AdminAuditService;
+import com.ellectronic.voting.security.service.CurrentUserService;
+import com.ellectronic.voting.common.enums.AuditAction;
 
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
@@ -41,6 +44,8 @@ public class AdminProvisioningService {
   private final PasswordService passwordService;
   private final TemporaryPasswordGenerator temporaryPasswordGenerator;
   private final ApplicationEventPublisher eventPublisher;
+  private final AdminAuditService adminAuditService;
+  private final CurrentUserService currentUserService;
 
   public AdminProvisioningService(
     UserRepository userRepository,
@@ -55,9 +60,10 @@ public class AdminProvisioningService {
     this.passwordService = passwordService;
     this.temporaryPasswordGenerator = temporaryPasswordGenerator;
     this.eventPublisher = null;
+    this.adminAuditService = null;
+    this.currentUserService = null;
   }
 
-  @Autowired
   public AdminProvisioningService(
     UserRepository userRepository,
     RoleRepository roleRepository,
@@ -72,6 +78,48 @@ public class AdminProvisioningService {
     this.passwordService = passwordService;
     this.temporaryPasswordGenerator = temporaryPasswordGenerator;
     this.eventPublisher = eventPublisher;
+    this.adminAuditService = null;
+    this.currentUserService = null;
+  }
+
+  public AdminProvisioningService(
+    UserRepository userRepository,
+    RoleRepository roleRepository,
+    PermissionRepository permissionRepository,
+    PasswordService passwordService,
+    TemporaryPasswordGenerator temporaryPasswordGenerator,
+    ApplicationEventPublisher eventPublisher,
+    AdminAuditService adminAuditService
+  ) {
+    this.userRepository = userRepository;
+    this.roleRepository = roleRepository;
+    this.permissionRepository = permissionRepository;
+    this.passwordService = passwordService;
+    this.temporaryPasswordGenerator = temporaryPasswordGenerator;
+    this.eventPublisher = eventPublisher;
+    this.adminAuditService = adminAuditService;
+    this.currentUserService = null;
+  }
+
+  @Autowired
+  public AdminProvisioningService(
+    UserRepository userRepository,
+    RoleRepository roleRepository,
+    PermissionRepository permissionRepository,
+    PasswordService passwordService,
+    TemporaryPasswordGenerator temporaryPasswordGenerator,
+    ApplicationEventPublisher eventPublisher,
+    AdminAuditService adminAuditService,
+    CurrentUserService currentUserService
+  ) {
+    this.userRepository = userRepository;
+    this.roleRepository = roleRepository;
+    this.permissionRepository = permissionRepository;
+    this.passwordService = passwordService;
+    this.temporaryPasswordGenerator = temporaryPasswordGenerator;
+    this.eventPublisher = eventPublisher;
+    this.adminAuditService = adminAuditService;
+    this.currentUserService = currentUserService;
   }
 
   @Transactional
@@ -110,6 +158,17 @@ public class AdminProvisioningService {
     }
 
     User saved = userRepository.save(administrator);
+
+    if (adminAuditService != null && currentUserService != null) {
+      User creator = currentUserService.requireAuthenticatedUser();
+      adminAuditService.record(
+        creator,
+        AuditAction.ADMIN_CREATE,
+        AdminAuditService.USER,
+        saved.getId(),
+        "New administrator account created"
+      );
+    }
 
     log.info("Created administrator account {}", saved.getId());
     if (eventPublisher != null) {

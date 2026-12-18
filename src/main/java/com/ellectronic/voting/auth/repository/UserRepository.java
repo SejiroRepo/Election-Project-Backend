@@ -1,6 +1,7 @@
 package com.ellectronic.voting.auth.repository;
 
 import com.ellectronic.voting.auth.entity.User;
+import com.ellectronic.voting.common.enums.AccountStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -59,4 +60,21 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
       where u.accountStatus = com.ellectronic.voting.common.enums.AccountStatus.ACTIVE
       """)
     java.util.List<User> findActiveUsers();
+
+    @Query("""
+      select count(distinct u)
+      from User u
+      join u.roles r
+      where r.name = com.ellectronic.voting.common.enums.RoleName.STUDENT
+      """)
+    long countStudents();
+
+    @Query("""
+      select count(distinct u)
+      from User u
+      join u.roles r
+      where r.name = com.ellectronic.voting.common.enums.RoleName.STUDENT
+        and u.accountStatus = :accountStatus
+      """)
+    long countStudentsByStatus(@Param("accountStatus") AccountStatus accountStatus);
 }

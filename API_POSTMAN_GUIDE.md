@@ -61,6 +61,9 @@ The login endpoints and health check are public. All other endpoints require aut
 | GET | `/api/notifications/unread-count` | `NOTIFICATION_VIEW` |
 | POST | `/api/admin/announcements` | `ANNOUNCEMENT_CREATE` |
 | GET | `/api/admin/announcements` | `ANNOUNCEMENT_VIEW` |
+| GET | `/api/admin/audit-logs` | `AUDIT_LOG_VIEW` |
+| GET | `/api/admin/dashboard` | `DASHBOARD_VIEW` |
+| GET | `/api/student/dashboard` | `DASHBOARD_VIEW` |
 | GET | `/actuator/health` | Public |
 
 Administrative permissions are granted to authorized admins (or a super admin) and are checked independently of authentication.
@@ -771,6 +774,49 @@ Automated notifications are generated after successful:
 - Election result publication.
 
 Election activity notifications are delivered to active students and contestants. Direct account notifications are delivered only to the affected account. Repeated events use database uniqueness keys and do not create duplicate notifications. Notification delivery occurs after the originating business transaction commits and does not roll back an already completed operation.
+
+## SMTP email delivery
+
+Email notifications are delivered through a background in-memory queue. The application queues email jobs after successful business transactions using existing notification events. Queue processing is non-blocking and uses a bounded `ThreadPoolTaskExecutor`.
+
+SMTP delivery is isolated behind the `EmailSender` abstraction. `SmtpEmailSender` is the default implementation and uses Spring's `JavaMailSender`. Application and business services do not depend on JavaMail or SMTP classes.
+
+Configure SMTP externally:
+
+```text
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USERNAME=your-smtp-username
+SMTP_PASSWORD=your-smtp-password
+SMTP_AUTH=true
+SMTP_STARTTLS_ENABLE=true
+SMTP_CONNECTION_TIMEOUT_MS=5000
+SMTP_READ_TIMEOUT_MS=5000
+SMTP_WRITE_TIMEOUT_MS=5000
+MAIL_FROM=noreply@example.com
+MAIL_SENDER_NAME=Student Vote
+```
+
+Supported email events include student registration, student approval/rejection, contestant approval/rejection, new administrator creation, election publication/opening/closing, result publication, and administrator announcements. Administrator emails never include the temporary password.
+
+The processor makes at most three delivery attempts by default. SMTP failures are logged and do not undo successful business operations. Queue saturation is rejected explicitly and logged rather than blocking or silently dropping an HTTP request. The queue is not durable; jobs waiting in memory may be lost when the application stops. A durable queue or outbox would be a separate reliability phase.
+
+## Audit logs and dashboards
+
+Administrators can retrieve append-only audit history from:
+
+`GET /api/admin/audit-logs`
+
+Supported filters are `actorId`, `action`, `resourceType`, `from`, `to`, `outcome`, `page`, and `size`. Records include the actor, action, target resource, outcome, safe metadata, and timestamp. Audit records never contain passwords, tokens, verification-document contents, ballot selections, or voter-to-candidate relationships.
+
+Dashboards are available at:
+
+- `GET /api/admin/dashboard` — `DASHBOARD_VIEW`, for authorized admins.
+- `GET /api/student/dashboard` — `DASHBOARD_VIEW`, for the authenticated student.
+
+The dashboard facade aggregates existing repository and feature data. It does not accept a student ID in the student dashboard request; it derives the student from the JWT security context.
+
+Dashboard caching uses Caffeine in process memory with a two-hour TTL. Cache names are `adminDashboard` and `studentDashboard`. Student entries are keyed by authenticated student UUID. Admin data is keyed as `shared`. Admin or relevant student entries are evicted after successful notification, election, announcement, or audit events. This cache is not a business authority and does not apply authentication or authorization decisions.
 
 ## Common errors
 

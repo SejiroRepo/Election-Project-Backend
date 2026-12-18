@@ -36,4 +36,13 @@ public interface ElectionParticipationRepository
       and r.name = com.ellectronic.voting.common.enums.RoleName.STUDENT
     """)
   long countEligibleParticipants(@Param("electionId") UUID electionId);
+
+  @Query("""
+    select distinct p.election
+    from ElectionParticipation p
+    where p.voter.id = :studentId
+    """)
+  java.util.List<com.ellectronic.voting.election.entity.Election> findParticipatedElections(
+    @Param("studentId") UUID studentId
+  );
 }

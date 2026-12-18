@@ -151,7 +151,8 @@ public class SecurityDataInitializer implements CommandLineRunner{
           PermissionName.NOTIFICATION_MANAGE,
           PermissionName.NOTIFICATION_VIEW,
           PermissionName.ANNOUNCEMENT_CREATE,
-          PermissionName.ANNOUNCEMENT_VIEW
+          PermissionName.ANNOUNCEMENT_VIEW,
+          PermissionName.AUDIT_LOG_VIEW
         )
       );
 

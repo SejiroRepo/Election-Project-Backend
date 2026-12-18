@@ -19,4 +19,8 @@ public interface ContestantApplicationRepository extends JpaRepository<Contestan
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("SELECT a FROM ContestantApplication a WHERE a.id = :id")
   Optional<ContestantApplication> findByIdForUpdate(@Param("id") UUID id);
+
+  long count();
+
+  long countByStatus(com.ellectronic.voting.common.enums.ContestantApplicationStatus status);
 }

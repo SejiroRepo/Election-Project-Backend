@@ -27,6 +27,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.ellectronic.voting.notification.enums.NotificationType;
 import com.ellectronic.voting.notification.event.ElectionAnnouncementEvent;
+import com.ellectronic.voting.dashboard.event.DashboardCacheChangedEvent;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -99,6 +100,9 @@ public class ElectionService {
       election.getId(),
       null
     );
+    if (eventPublisher != null) {
+      eventPublisher.publishEvent(new DashboardCacheChangedEvent(null, true));
+    }
     return ElectionResponse.from(election);
   }
 
@@ -189,6 +193,9 @@ public class ElectionService {
       saved.getId(),
       null
     );
+    if (eventPublisher != null) {
+      eventPublisher.publishEvent(new DashboardCacheChangedEvent(null, true));
+    }
     return ElectionResponse.from(saved);
   }
 

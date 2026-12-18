@@ -22,6 +22,9 @@ import com.ellectronic.voting.notification.repository.AnnouncementRepository;
 import com.ellectronic.voting.notification.repository.NotificationRepository;
 import com.ellectronic.voting.security.service.CurrentUserService;
 import com.ellectronic.voting.voting.repository.ElectionParticipationRepository;
+import com.ellectronic.voting.audit.service.AdminAuditService;
+import com.ellectronic.voting.common.enums.AuditAction;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -52,6 +55,7 @@ public class NotificationService {
   private final CurrentUserService currentUserService;
   private final ApplicationEventPublisher eventPublisher;
   private final Clock clock;
+  private final AdminAuditService adminAuditService;
 
   public NotificationService(
     NotificationRepository notificationRepository,
@@ -71,6 +75,30 @@ public class NotificationService {
     this.currentUserService = currentUserService;
     this.eventPublisher = eventPublisher;
     this.clock = clock;
+    this.adminAuditService = null;
+  }
+
+  @Autowired
+  public NotificationService(
+    NotificationRepository notificationRepository,
+    AnnouncementRepository announcementRepository,
+    UserRepository userRepository,
+    ElectionRepository electionRepository,
+    ElectionParticipationRepository participationRepository,
+    CurrentUserService currentUserService,
+    ApplicationEventPublisher eventPublisher,
+    Clock clock,
+    AdminAuditService adminAuditService
+  ) {
+    this.notificationRepository = notificationRepository;
+    this.announcementRepository = announcementRepository;
+    this.userRepository = userRepository;
+    this.electionRepository = electionRepository;
+    this.participationRepository = participationRepository;
+    this.currentUserService = currentUserService;
+    this.eventPublisher = eventPublisher;
+    this.clock = clock;
+    this.adminAuditService = adminAuditService;
   }
 
   @Transactional(readOnly = true)
@@ -141,6 +169,15 @@ public class NotificationService {
       recipients.size(),
       LocalDateTime.now(clock)
     ));
+    if (adminAuditService != null) {
+      adminAuditService.record(
+        creator,
+        AuditAction.ANNOUNCEMENT_CREATE,
+        "ANNOUNCEMENT",
+        announcement.getId(),
+        "Recipient type: " + announcement.getRecipientType().name()
+      );
+    }
 
     eventPublisher.publishEvent(new AudienceAnnouncementEvent(
       announcement.getId(),

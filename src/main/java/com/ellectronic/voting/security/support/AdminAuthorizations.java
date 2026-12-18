@@ -58,6 +58,8 @@ public final class AdminAuthorizations {
     "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('ANNOUNCEMENT_CREATE')";
   public static final String ANNOUNCEMENT_VIEW =
     "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('ANNOUNCEMENT_VIEW')";
+  public static final String AUDIT_LOG_VIEW =
+    "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('AUDIT_LOG_VIEW')";
   public static final String ELECTION_RESULTS_VIEW =
     "hasAuthority('ELECTION_RESULTS_VIEW')";
   public static final String ELECTION_RESULTS_VERIFY =
