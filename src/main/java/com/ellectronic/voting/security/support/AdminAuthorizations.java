@@ -52,6 +52,14 @@ public final class AdminAuthorizations {
 
   public static final String VOTE_CONFIRMATION_VIEW =
     "hasRole('STUDENT') and hasAuthority('VOTE_CONFIRMATION_VIEW')";
+  public static final String ELECTION_RESULTS_VIEW =
+    "hasAuthority('ELECTION_RESULTS_VIEW')";
+  public static final String ELECTION_RESULTS_VERIFY =
+    "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('ELECTION_RESULTS_VERIFY')";
+  public static final String ELECTION_RESULTS_PUBLISH =
+    "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('ELECTION_RESULTS_PUBLISH')";
+  public static final String ELECTION_PARTICIPATION_VIEW =
+    "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('ELECTION_PARTICIPATION_VIEW')";
 
   private AdminAuthorizations() {
   }

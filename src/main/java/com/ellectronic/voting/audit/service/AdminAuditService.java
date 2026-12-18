@@ -16,6 +16,7 @@ public class AdminAuditService {
   public static final String USER = "USER";
   public static final String CONTESTANT_APPLICATION = "CONTESTANT_APPLICATION";
   public static final String ELECTION = "ELECTION";
+  public static final String ELECTION_RESULT = "ELECTION_RESULT";
 
   private final AdminAuditLogRepository auditLogRepository;
 

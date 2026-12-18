@@ -139,6 +139,10 @@ public class SecurityDataInitializer implements CommandLineRunner{
           PermissionName.ELECTION_CANDIDATE_ASSIGN,
           PermissionName.ELECTION_CANDIDATE_VIEW,
           PermissionName.ELECTION_CANDIDATE_REMOVE,
+          PermissionName.ELECTION_RESULTS_VIEW,
+          PermissionName.ELECTION_RESULTS_VERIFY,
+          PermissionName.ELECTION_RESULTS_PUBLISH,
+          PermissionName.ELECTION_PARTICIPATION_VIEW,
 
           PermissionName.DASHBOARD_VIEW,
           PermissionName.REPORTS_VIEW,

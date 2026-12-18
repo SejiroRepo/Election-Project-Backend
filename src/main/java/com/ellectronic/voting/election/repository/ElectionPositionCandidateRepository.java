@@ -17,6 +17,14 @@ public interface ElectionPositionCandidateRepository extends JpaRepository<Elect
   @EntityGraph(attributePaths = {"contestant", "contestant.user", "contestant.electionCategory"})
   List<ElectionPositionCandidate> findAllByElectionPositionId(UUID positionId);
 
+  @EntityGraph(attributePaths = {
+    "electionPosition",
+    "contestant",
+    "contestant.user",
+    "contestant.electionCategory"
+  })
+  List<ElectionPositionCandidate> findAllByElectionPositionElectionId(UUID electionId);
+
   @EntityGraph(attributePaths = {"contestant", "contestant.user", "contestant.electionCategory"})
   Optional<ElectionPositionCandidate> findByElectionPositionIdAndContestantId(
     UUID positionId,

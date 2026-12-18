@@ -50,6 +50,11 @@ The login endpoints and health check are public. All other endpoints require aut
 | POST | `/api/student/elections/{electionId}/votes` | `STUDENT_CAST_VOTE` |
 | GET | `/api/student/elections/{electionId}/voting-status` | `VOTE_CONFIRMATION_VIEW` |
 | GET | `/api/student/elections/{electionId}/vote-confirmation` | `VOTE_CONFIRMATION_VIEW` |
+| GET | `/api/admin/elections/{electionId}/results` | `ELECTION_RESULTS_VIEW` |
+| POST | `/api/admin/elections/{electionId}/results/verify` | `ELECTION_RESULTS_VERIFY` |
+| POST | `/api/admin/elections/{electionId}/results/publish` | `ELECTION_RESULTS_PUBLISH` |
+| GET | `/api/elections/{electionId}/results` | `ELECTION_RESULTS_VIEW` |
+| GET | `/api/admin/elections/{electionId}/participation-statistics` | `ELECTION_PARTICIPATION_VIEW` |
 | GET | `/actuator/health` | Public |
 
 Administrative permissions are granted to authorized admins (or a super admin) and are checked independently of authentication.
@@ -646,6 +651,84 @@ The database separates `election_participations`, `election_ballots`, and `ballo
 This prevents ordinary application queries from joining a voter to their selections. It does not provide cryptographic anonymity or eliminate infrastructure-level correlation risks from timestamps, database access, backups, or application logs.
 
 A database unique constraint on `(election_id, voter_id)` prevents duplicate participation. Election and participation writes are transactionally ordered, the election is pessimistically locked during submission, and database constraint violations are translated to a conflict response. An empty or invalid selection batch is not committed.
+
+## Election results and publication
+
+The following endpoints calculate or expose election results:
+
+- `GET /api/admin/elections/{electionId}/results` — `ELECTION_RESULTS_VIEW`
+- `POST /api/admin/elections/{electionId}/results/verify` — `ELECTION_RESULTS_VERIFY`
+- `POST /api/admin/elections/{electionId}/results/publish` — `ELECTION_RESULTS_PUBLISH`
+- `GET /api/elections/{electionId}/results` — `ELECTION_RESULTS_VIEW`
+- `GET /api/admin/elections/{electionId}/participation-statistics` — `ELECTION_PARTICIPATION_VIEW`
+
+Verification and publication require an election to be in `COMPLETED` status. Only verified results can be published. Verification and publication metadata is stored separately from anonymous selections; repeated verification or publication requests are idempotent and do not alter existing result metadata.
+
+Vote totals are aggregated from `election_ballots` and `ballot_selections`. They do not join `election_participations` or expose voter identities or individual choices. Assigned contestants with zero votes remain in the response. The percentage for a candidate is the candidate's vote count divided by the assigned-candidate total valid votes for that position, using two decimal places.
+
+A position has no winner when it has no valid votes or when the highest vote count is tied by multiple candidates. Ranking uses competition ranking: tied candidates receive the same rank, and the next distinct rank continues from the position in the list.
+
+Participation statistics count users who have the `STUDENT` role and an `ACTIVE` account as eligible. Participants are counted from election participation records that belong to currently eligible student accounts. Students with `PENDING`, `SUSPENDED`, or `REJECTED` accounts are not included in the eligible population.
+
+Example result response:
+
+```json
+{
+  "success": true,
+  "message": "Election results retrieved successfully",
+  "data": {
+    "electionId": "<election-uuid>",
+    "electionTitle": "Student Council Election",
+    "electionStatus": "COMPLETED",
+    "resultStatus": "PUBLISHED",
+    "verifiedAt": "2026-12-18T10:00:00",
+    "publishedAt": "2026-12-18T11:00:00",
+    "positions": [
+      {
+        "positionId": "<position-uuid>",
+        "positionName": "President",
+        "totalVotes": 120,
+        "hasWinner": true,
+        "isTie": false,
+        "winner": {
+          "contestantId": "<contestant-uuid>",
+          "candidateName": "Ada Lovelace",
+          "votes": 75,
+          "percentage": 62.50,
+          "rank": 1
+        },
+        "candidates": [
+          {
+            "contestantId": "<contestant-uuid>",
+            "candidateName": "Ada Lovelace",
+            "votes": 75,
+            "percentage": 62.50,
+            "rank": 1
+          }
+        ]
+      }
+    ]
+  },
+  "timestamp": "2026-12-18T11:00:00"
+}
+```
+
+Example participation response:
+
+```json
+{
+  "success": true,
+  "message": "Election participation statistics retrieved successfully",
+  "data": {
+    "electionId": "<election-uuid>",
+    "totalEligibleStudents": 500,
+    "totalParticipants": 400,
+    "totalNonParticipants": 100,
+    "participationPercentage": 80.00
+  },
+  "timestamp": "2026-12-18T11:00:00"
+}
+```
 
 ## Common errors
 

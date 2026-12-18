@@ -31,4 +31,13 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
     boolean existsByMatricNumber(String matricNumber);
 
     boolean existsByEmail(String email);
+
+    @Query("""
+      select count(distinct u)
+      from User u
+      join u.roles r
+      where u.accountStatus = com.ellectronic.voting.common.enums.AccountStatus.ACTIVE
+        and r.name = com.ellectronic.voting.common.enums.RoleName.STUDENT
+      """)
+    long countEligibleStudents();
 }
