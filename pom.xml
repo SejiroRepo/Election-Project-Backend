@@ -139,6 +139,19 @@
 				<artifactId>cloudinary-http5</artifactId>
 				<version>2.5.0</version>
 		</dependency>
+
+		<!-- Lightweight Excel (XLSX) export -->
+		<dependency>
+				<groupId>org.dhatim</groupId>
+				<artifactId>fastexcel</artifactId>
+				<version>0.18.4</version>
+		</dependency>
+		<dependency>
+				<groupId>org.dhatim</groupId>
+				<artifactId>fastexcel-reader</artifactId>
+				<version>0.18.4</version>
+				<scope>test</scope>
+		</dependency>
 	</dependencies>
 
 	<build>

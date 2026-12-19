@@ -1,6 +1,7 @@
 package com.ellectronic.voting.config;
 
 import com.ellectronic.voting.security.filter.JwtAuthenticationFilter;
+import com.ellectronic.voting.security.filter.MaintenanceModeFilter;
 import com.ellectronic.voting.security.filter.PasswordChangeRequiredFilter;
 import com.ellectronic.voting.security.handler.CustomAccessDeniedHandler;
 import com.ellectronic.voting.security.handler.CustomAuthenticationEntryPoint;
@@ -63,10 +64,20 @@ public class SecurityConfig {
   }
 
   @Bean
+  public FilterRegistrationBean<MaintenanceModeFilter> maintenanceModeFilterRegistration(
+    MaintenanceModeFilter filter
+  ) {
+    FilterRegistrationBean<MaintenanceModeFilter> registration = new FilterRegistrationBean<>(filter);
+    registration.setEnabled(false);
+    return registration;
+  }
+
+  @Bean
   public SecurityFilterChain securityFilterChain(
     HttpSecurity http,
     JwtAuthenticationFilter jwtAuthenticationFilter,
     PasswordChangeRequiredFilter passwordChangeRequiredFilter,
+    MaintenanceModeFilter maintenanceModeFilter,
     CustomAuthenticationEntryPoint authenticationEntryPoint,
     CustomAccessDeniedHandler accessDeniedHandler
   ) throws Exception {
@@ -90,7 +101,8 @@ public class SecurityConfig {
         .anyRequest().authenticated()
       )
       .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
-      .addFilterAfter(passwordChangeRequiredFilter, JwtAuthenticationFilter.class);
+      .addFilterAfter(passwordChangeRequiredFilter, JwtAuthenticationFilter.class)
+      .addFilterAfter(maintenanceModeFilter, PasswordChangeRequiredFilter.class);
 
     return http.build();
   }

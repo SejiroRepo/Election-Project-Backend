@@ -25,6 +25,7 @@ import com.ellectronic.voting.election.enums.ElectionStatus;
 import com.ellectronic.voting.election.repository.ElectionCategoryRepository;
 import com.ellectronic.voting.election.repository.ElectionPositionCandidateRepository;
 import com.ellectronic.voting.security.service.CurrentUserService;
+import com.ellectronic.voting.system.service.SystemSettingService;
 import com.ellectronic.voting.voting.dto.ElectionResultResponse;
 import com.ellectronic.voting.voting.enums.ElectionResultStatus;
 import com.ellectronic.voting.voting.repository.ElectionResultRepository;
@@ -58,8 +59,8 @@ public class ContestantSelfService {
   private final CurrentUserService currentUserService;
   private final Clock clock;
   private final ApplicationEventPublisher eventPublisher;
+  private final SystemSettingService systemSettingService;
 
-  @Autowired
   public ContestantSelfService(
     ContestantApplicationRepository contestantApplicationRepository,
     ElectionCategoryRepository electionCategoryRepository,
@@ -71,6 +72,33 @@ public class ContestantSelfService {
     Clock clock,
     ApplicationEventPublisher eventPublisher
   ) {
+    this(
+      contestantApplicationRepository,
+      electionCategoryRepository,
+      candidateRepository,
+      electionResultRepository,
+      electionResultService,
+      userRepository,
+      currentUserService,
+      clock,
+      eventPublisher,
+      null
+    );
+  }
+
+  @Autowired
+  public ContestantSelfService(
+    ContestantApplicationRepository contestantApplicationRepository,
+    ElectionCategoryRepository electionCategoryRepository,
+    ElectionPositionCandidateRepository candidateRepository,
+    ElectionResultRepository electionResultRepository,
+    ElectionResultService electionResultService,
+    UserRepository userRepository,
+    CurrentUserService currentUserService,
+    Clock clock,
+    ApplicationEventPublisher eventPublisher,
+    SystemSettingService systemSettingService
+  ) {
     this.contestantApplicationRepository = contestantApplicationRepository;
     this.electionCategoryRepository = electionCategoryRepository;
     this.candidateRepository = candidateRepository;
@@ -80,6 +108,7 @@ public class ContestantSelfService {
     this.currentUserService = currentUserService;
     this.clock = clock;
     this.eventPublisher = eventPublisher;
+    this.systemSettingService = systemSettingService;
   }
 
   @Transactional
@@ -89,6 +118,10 @@ public class ContestantSelfService {
       .orElseThrow(() -> new ResourceNotFoundException("Authenticated user was not found."));
 
     assertEligibleStudentApplicant(student);
+
+    if (systemSettingService != null && !systemSettingService.isContestantApplicationsEnabled()) {
+      throw new BusinessRuleException("Contestant applications are currently disabled by the administrator.");
+    }
 
     contestantApplicationRepository.findByUserId(student.getId()).ifPresent(existing -> {
       if (existing.getStatus() == ContestantApplicationStatus.PENDING) {

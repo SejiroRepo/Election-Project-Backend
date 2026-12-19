@@ -12,6 +12,8 @@ public interface ElectionPositionCandidateRepository extends JpaRepository<Elect
 
   long countByElectionPositionId(UUID positionId);
 
+  long countByElectionPositionElectionId(UUID electionId);
+
   boolean existsByElectionPositionIdAndContestantId(UUID positionId, UUID contestantId);
 
   @EntityGraph(attributePaths = {"contestant", "contestant.user", "contestant.electionCategory"})

@@ -10,6 +10,7 @@ import com.ellectronic.voting.common.exception.BusinessRuleException;
 import com.ellectronic.voting.common.exception.DuplicateResourceException;
 import com.ellectronic.voting.storage.dto.StoredFile;
 import com.ellectronic.voting.storage.service.FileStorageService;
+import com.ellectronic.voting.system.service.SystemSettingService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -35,16 +36,23 @@ public class StudentRegistrationService {
   private final FileStorageService fileStorageService;
   private final StudentRegistrationPersistenceService persistenceService;
   private final ApplicationEventPublisher eventPublisher;
+  private final SystemSettingService systemSettingService;
 
   public StudentRegistrationService(
     UserRepository userRepository,
     FileStorageService fileStorageService,
     StudentRegistrationPersistenceService persistenceService
   ) {
-    this.userRepository = userRepository;
-    this.fileStorageService = fileStorageService;
-    this.persistenceService = persistenceService;
-    this.eventPublisher = null;
+    this(userRepository, fileStorageService, persistenceService, null, null);
+  }
+
+  public StudentRegistrationService(
+    UserRepository userRepository,
+    FileStorageService fileStorageService,
+    StudentRegistrationPersistenceService persistenceService,
+    ApplicationEventPublisher eventPublisher
+  ) {
+    this(userRepository, fileStorageService, persistenceService, eventPublisher, null);
   }
 
   @Autowired
@@ -52,15 +60,21 @@ public class StudentRegistrationService {
     UserRepository userRepository,
     FileStorageService fileStorageService,
     StudentRegistrationPersistenceService persistenceService,
-    ApplicationEventPublisher eventPublisher
+    ApplicationEventPublisher eventPublisher,
+    SystemSettingService systemSettingService
   ) {
     this.userRepository = userRepository;
     this.fileStorageService = fileStorageService;
     this.persistenceService = persistenceService;
     this.eventPublisher = eventPublisher;
+    this.systemSettingService = systemSettingService;
   }
 
   public StudentRegistrationResponse register(StudentRegistrationRequest request, MultipartFile schoolIdImage) {
+    if (systemSettingService != null && !systemSettingService.isStudentRegistrationEnabled()) {
+      throw new BusinessRuleException("Student registration is currently disabled by the administrator.");
+    }
+
     String matricNumber = normalizeMatricNumber(request.matricNumber());
     String email = normalizeEmail(request.email());
 

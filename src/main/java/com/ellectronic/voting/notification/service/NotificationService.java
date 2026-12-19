@@ -21,6 +21,7 @@ import com.ellectronic.voting.notification.event.NotificationRequestedEvent;
 import com.ellectronic.voting.notification.repository.AnnouncementRepository;
 import com.ellectronic.voting.notification.repository.NotificationRepository;
 import com.ellectronic.voting.security.service.CurrentUserService;
+import com.ellectronic.voting.system.service.SystemSettingService;
 import com.ellectronic.voting.voting.repository.ElectionParticipationRepository;
 import com.ellectronic.voting.audit.service.AdminAuditService;
 import com.ellectronic.voting.common.enums.AuditAction;
@@ -56,6 +57,7 @@ public class NotificationService {
   private final ApplicationEventPublisher eventPublisher;
   private final Clock clock;
   private final AdminAuditService adminAuditService;
+  private final SystemSettingService systemSettingService;
 
   public NotificationService(
     NotificationRepository notificationRepository,
@@ -67,15 +69,43 @@ public class NotificationService {
     ApplicationEventPublisher eventPublisher,
     Clock clock
   ) {
-    this.notificationRepository = notificationRepository;
-    this.announcementRepository = announcementRepository;
-    this.userRepository = userRepository;
-    this.electionRepository = electionRepository;
-    this.participationRepository = participationRepository;
-    this.currentUserService = currentUserService;
-    this.eventPublisher = eventPublisher;
-    this.clock = clock;
-    this.adminAuditService = null;
+    this(
+      notificationRepository,
+      announcementRepository,
+      userRepository,
+      electionRepository,
+      participationRepository,
+      currentUserService,
+      eventPublisher,
+      clock,
+      null,
+      null
+    );
+  }
+
+  public NotificationService(
+    NotificationRepository notificationRepository,
+    AnnouncementRepository announcementRepository,
+    UserRepository userRepository,
+    ElectionRepository electionRepository,
+    ElectionParticipationRepository participationRepository,
+    CurrentUserService currentUserService,
+    ApplicationEventPublisher eventPublisher,
+    Clock clock,
+    AdminAuditService adminAuditService
+  ) {
+    this(
+      notificationRepository,
+      announcementRepository,
+      userRepository,
+      electionRepository,
+      participationRepository,
+      currentUserService,
+      eventPublisher,
+      clock,
+      adminAuditService,
+      null
+    );
   }
 
   @Autowired
@@ -88,7 +118,8 @@ public class NotificationService {
     CurrentUserService currentUserService,
     ApplicationEventPublisher eventPublisher,
     Clock clock,
-    AdminAuditService adminAuditService
+    AdminAuditService adminAuditService,
+    SystemSettingService systemSettingService
   ) {
     this.notificationRepository = notificationRepository;
     this.announcementRepository = announcementRepository;
@@ -99,6 +130,7 @@ public class NotificationService {
     this.eventPublisher = eventPublisher;
     this.clock = clock;
     this.adminAuditService = adminAuditService;
+    this.systemSettingService = systemSettingService;
   }
 
   @Transactional(readOnly = true)
@@ -146,6 +178,11 @@ public class NotificationService {
 
   @Transactional
   public AnnouncementResponse createAnnouncement(CreateAnnouncementRequest request) {
+    if (systemSettingService != null && !systemSettingService.isElectionAnnouncementsEnabled()) {
+      throw new com.ellectronic.voting.common.exception.BusinessRuleException(
+        "Election announcements are currently disabled by the administrator."
+      );
+    }
     User creator = currentUserService.requireAuthenticatedUser();
     Election election = null;
     if (request.electionId() != null) {

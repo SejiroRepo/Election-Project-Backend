@@ -30,4 +30,6 @@ public interface ElectionPositionRepository extends JpaRepository<ElectionPositi
   boolean existsByElectionIdAndNormalizedName(UUID electionId, String normalizedName);
 
   boolean existsByElectionIdAndNormalizedNameAndIdNot(UUID electionId, String normalizedName, UUID positionId);
+
+  long countByElectionId(UUID electionId);
 }
