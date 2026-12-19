@@ -41,6 +41,15 @@ public final class AdminAuthorizations {
   public static final String STUDENT_REJECT =
     "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('STUDENT_REJECT')";
 
+  public static final String CONTESTANT_APPLY =
+    "hasRole('STUDENT') and hasAuthority('CONTESTANT_APPLY')";
+
+  public static final String CONTESTANT_SELF_VIEW =
+    "hasRole('STUDENT') and hasAnyAuthority('CONTESTANT_APPLY', 'CONTESTANT_VIEW')";
+
+  public static final String CONTESTANT_DASHBOARD_VIEW =
+    "hasRole('CONTESTANT') and hasAuthority('CONTESTANT_VIEW') and hasAuthority('DASHBOARD_VIEW')";
+
   public static final String CONTESTANT_APPROVE =
     "hasAnyRole('ADMIN','SUPER_ADMIN') and hasAuthority('CONTESTANT_APPROVE')";
 

@@ -68,14 +68,21 @@ public class ContestantApplication {
   }
 
   public ContestantApplication(User user, ElectionCategory electionCategory) {
+    this(user, electionCategory, null);
+  }
+
+  public ContestantApplication(User user, ElectionCategory electionCategory, LocalDateTime submittedAt) {
     this.user = user;
     this.electionCategory = electionCategory;
     this.status = ContestantApplicationStatus.PENDING;
+    this.submittedAt = submittedAt;
   }
 
   @PrePersist
   protected void onCreate() {
-    this.submittedAt = LocalDateTime.now();
+    if (this.submittedAt == null) {
+      this.submittedAt = LocalDateTime.now();
+    }
   }
 
   public void approve(User reviewer) {

@@ -10,8 +10,10 @@ import com.ellectronic.voting.notification.email.queue.EmailQueueService;
 import com.ellectronic.voting.notification.event.AudienceAnnouncementEvent;
 import com.ellectronic.voting.notification.event.ElectionAnnouncementEvent;
 import com.ellectronic.voting.notification.event.NotificationRequestedEvent;
+import com.ellectronic.voting.notification.event.PasswordResetRequestedEvent;
 import com.ellectronic.voting.notification.enums.AnnouncementRecipientType;
 import com.ellectronic.voting.voting.repository.ElectionParticipationRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +33,7 @@ public class EmailNotificationService {
   private final UserRepository userRepository;
   private final ElectionRepository electionRepository;
   private final ElectionParticipationRepository participationRepository;
+  private final PasswordResetEmailContentBuilder passwordResetEmailContentBuilder;
   private final Set<String> queuedEvents = ConcurrentHashMap.newKeySet();
 
   public EmailNotificationService(
@@ -39,10 +42,28 @@ public class EmailNotificationService {
     ElectionRepository electionRepository,
     ElectionParticipationRepository participationRepository
   ) {
+    this(
+      emailQueueService,
+      userRepository,
+      electionRepository,
+      participationRepository,
+      new PasswordResetEmailContentBuilder("http://localhost:3000/reset-password")
+    );
+  }
+
+  @Autowired
+  public EmailNotificationService(
+    EmailQueueService emailQueueService,
+    UserRepository userRepository,
+    ElectionRepository electionRepository,
+    ElectionParticipationRepository participationRepository,
+    PasswordResetEmailContentBuilder passwordResetEmailContentBuilder
+  ) {
     this.emailQueueService = emailQueueService;
     this.userRepository = userRepository;
     this.electionRepository = electionRepository;
     this.participationRepository = participationRepository;
+    this.passwordResetEmailContentBuilder = passwordResetEmailContentBuilder;
   }
 
   @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -100,6 +121,20 @@ public class EmailNotificationService {
       event.message() + "\n\nStudent Vote",
       "ANNOUNCEMENT:" + event.announcementId() + ":email"
     );
+  }
+
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  public void handlePasswordReset(PasswordResetRequestedEvent event) {
+    if (event == null || event.recipientEmail() == null || event.recipientEmail().isBlank()) {
+      return;
+    }
+    String eventKey = event.eventKey() + ":email";
+    if (!queuedEvents.add(eventKey)) {
+      return;
+    }
+    EmailMessage message = passwordResetEmailContentBuilder.build(event);
+    emailQueueService.submit(message, eventKey);
   }
 
   private List<User> recipientsFor(

@@ -84,6 +84,8 @@ public class SecurityConfig {
         .requestMatchers(HttpMethod.POST, "/api/auth/student-register").permitAll()
         .requestMatchers(HttpMethod.POST, "/api/auth/student-login").permitAll()
         .requestMatchers(HttpMethod.POST, "/api/auth/admin-login").permitAll()
+        .requestMatchers(HttpMethod.POST, "/api/auth/forgot-password").permitAll()
+        .requestMatchers(HttpMethod.POST, "/api/auth/reset-password").permitAll()
         .requestMatchers("/actuator/health").permitAll()
         .anyRequest().authenticated()
       )

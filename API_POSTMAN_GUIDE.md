@@ -10,7 +10,7 @@ The importable Postman collection is [student-vote.postman_collection.json](./st
 4. For **Register student**, select a real school ID image in the `schoolIdImage` form-data field. Keep `request` as an `application/json` form-data part. Postman supplies the multipart boundary; do not manually set the multipart `Content-Type`.
 5. Replace the sample IDs and credentials with values for your environment. The collection automatically saves IDs from successful registration/login, but review endpoints require existing records.
 
-The login endpoints and health check are public. All other endpoints require authentication, and administrative endpoints additionally require the permission listed below. A student must be approved before student login can succeed.
+The login endpoints, password recovery endpoints, and health check are public. All other endpoints require authentication, and administrative or role-specific endpoints additionally require the permission listed below. A student must be approved before student login can succeed.
 
 ## Endpoint index
 
@@ -19,6 +19,8 @@ The login endpoints and health check are public. All other endpoints require aut
 | POST | `/api/auth/student-register` | Public |
 | POST | `/api/auth/student-login` | Public |
 | POST | `/api/auth/admin-login` | Public |
+| POST | `/api/auth/forgot-password` | Public |
+| POST | `/api/auth/reset-password` | Public |
 | PUT | `/api/auth/change-password` | Authenticated |
 | POST | `/api/admins` | `SUPER_ADMIN` |
 | GET | `/api/admin/users` | `STUDENT_VIEW` |
@@ -27,6 +29,9 @@ The login endpoints and health check are public. All other endpoints require aut
 | PATCH | `/api/admin/users/{userId}/reject` | `STUDENT_REJECT` |
 | PATCH | `/api/admin/contestants/{contestantId}/approve` | `CONTESTANT_APPROVE` |
 | PATCH | `/api/admin/contestants/{contestantId}/reject` | `CONTESTANT_REJECT` |
+| POST | `/api/contestants/apply` | `STUDENT` + `CONTESTANT_APPLY` |
+| GET | `/api/contestants/my-application` | `STUDENT` + (`CONTESTANT_APPLY` or `CONTESTANT_VIEW`) |
+| GET | `/api/contestants/dashboard` | `CONTESTANT` + `CONTESTANT_VIEW` + `DASHBOARD_VIEW` |
 | GET | `/api/election-categories` | `ELECTION_CATEGORY_VIEW` |
 | POST | `/api/admin/election-categories` | `ELECTION_CATEGORY_CREATE` |
 | GET | `/api/elections` | `ELECTION_VIEW` |
@@ -797,7 +802,7 @@ MAIL_FROM=noreply@example.com
 MAIL_SENDER_NAME=Student Vote
 ```
 
-Supported email events include student registration, student approval/rejection, contestant approval/rejection, new administrator creation, election publication/opening/closing, result publication, and administrator announcements. Administrator emails never include the temporary password.
+Supported email events include student registration, student approval/rejection, contestant approval/rejection, new administrator creation, password recovery requests, election publication/opening/closing, result publication, and administrator announcements. Administrator emails never include the temporary password, and password recovery emails never include passwords or JWTs.
 
 The processor makes at most three delivery attempts by default. SMTP failures are logged and do not undo successful business operations. Queue saturation is rejected explicitly and logged rather than blocking or silently dropping an HTTP request. The queue is not durable; jobs waiting in memory may be lost when the application stops. A durable queue or outbox would be a separate reliability phase.
 
@@ -817,6 +822,249 @@ Dashboards are available at:
 The dashboard facade aggregates existing repository and feature data. It does not accept a student ID in the student dashboard request; it derives the student from the JWT security context.
 
 Dashboard caching uses Caffeine in process memory with a two-hour TTL. Cache names are `adminDashboard` and `studentDashboard`. Student entries are keyed by authenticated student UUID. Admin data is keyed as `shared`. Admin or relevant student entries are evicted after successful notification, election, announcement, or audit events. This cache is not a business authority and does not apply authentication or authorization decisions.
+
+## Contestant self-service
+
+Contestant self-service endpoints derive the requester strictly from the JWT-authenticated security context and never accept a user or contestant ID from the client. Submitting an application does not automatically grant the `CONTESTANT` role; an administrator must approve it first. Approving a contestant application adds `CONTESTANT` while preserving the `STUDENT` role, and rejecting it leaves the underlying student account `ACTIVE` without contestant access.
+
+### Submit contestant application
+
+`POST {{baseUrl}}/api/contestants/apply` — `STUDENT` + `CONTESTANT_APPLY`; `application/json`
+
+```json
+{
+  "electionCategoryId": "<election-category-uuid>"
+}
+```
+
+Only students with an `ACTIVE` account can apply. `PENDING`, `SUSPENDED`, and `REJECTED` students are denied. Duplicate applications (whether `PENDING`, `APPROVED`, or `REJECTED`) return `409 Conflict`.
+
+Expected status: `201 Created`.
+
+```json
+{
+  "success": true,
+  "message": "Contestant application submitted successfully. Await administrator review.",
+  "data": {
+    "id": "<application-uuid>",
+    "userId": "<student-uuid>",
+    "status": "PENDING",
+    "electionCategory": {
+      "id": "<election-category-uuid>",
+      "name": "PRESIDENTIAL"
+    },
+    "submittedAt": "2026-12-19T08:00:00",
+    "reviewedAt": null,
+    "reviewedBy": null,
+    "rejectionReason": null
+  },
+  "timestamp": "2026-12-19T08:00:00"
+}
+```
+
+### View own contestant application
+
+`GET {{baseUrl}}/api/contestants/my-application` — `STUDENT` + (`CONTESTANT_APPLY` or `CONTESTANT_VIEW`); no request body.
+
+Returns only the authenticated student's own contestant application, clearly indicating `PENDING`, `APPROVED`, or `REJECTED` status (along with `reviewedAt`, `reviewedBy`, and `rejectionReason` when reviewed). Returns `404 Not Found` if the student has not submitted an application.
+
+Expected status: `200 OK`.
+
+```json
+{
+  "success": true,
+  "message": "Contestant application retrieved successfully",
+  "data": {
+    "id": "<application-uuid>",
+    "userId": "<student-uuid>",
+    "status": "APPROVED",
+    "electionCategory": {
+      "id": "<election-category-uuid>",
+      "name": "PRESIDENTIAL"
+    },
+    "submittedAt": "2026-12-19T08:00:00",
+    "reviewedAt": "2026-12-19T08:15:00",
+    "reviewedBy": {
+      "id": "<admin-uuid>",
+      "firstName": "Jordan",
+      "lastName": "Admin",
+      "displayName": "Jordan Admin"
+    },
+    "rejectionReason": null
+  },
+  "timestamp": "2026-12-19T08:20:00"
+}
+```
+
+### Contestant dashboard
+
+`GET {{baseUrl}}/api/contestants/dashboard` — `CONTESTANT` + `CONTESTANT_VIEW` + `DASHBOARD_VIEW`; no request body.
+
+Accessible only to `ACTIVE` users who hold the `CONTESTANT` role and have an `APPROVED` contestant application. Pending or rejected applicants receive `403 Forbidden`; suspended accounts are rejected during authentication (`401 Unauthorized`).
+
+Returns the contestant's profile summary, approved application details, non-`DRAFT` elections and positions to which the contestant has been assigned, and official `PUBLISHED` results for elections in which the contestant participated. Draft elections, private details of other students, voter identities, and individual ballot selections are never exposed.
+
+Expected status: `200 OK`.
+
+```json
+{
+  "success": true,
+  "message": "Contestant dashboard retrieved successfully",
+  "data": {
+    "profile": {
+      "id": "<student-uuid>",
+      "firstName": "Ada",
+      "lastName": "Lovelace",
+      "matricNumber": "STU/2026/001",
+      "accountStatus": "ACTIVE"
+    },
+    "application": {
+      "id": "<application-uuid>",
+      "userId": "<student-uuid>",
+      "status": "APPROVED",
+      "electionCategory": {
+        "id": "<election-category-uuid>",
+        "name": "PRESIDENTIAL"
+      },
+      "submittedAt": "2026-12-19T08:00:00",
+      "reviewedAt": "2026-12-19T08:15:00",
+      "reviewedBy": {
+        "id": "<admin-uuid>",
+        "firstName": "Jordan",
+        "lastName": "Admin",
+        "displayName": "Jordan Admin"
+      },
+      "rejectionReason": null
+    },
+    "assignedElections": [
+      {
+        "election": {
+          "id": "<election-uuid>",
+          "title": "Student Council Election",
+          "description": "Annual student council election",
+          "startDate": "2026-12-10T08:00:00",
+          "endDate": "2026-12-10T18:00:00",
+          "status": "COMPLETED",
+          "publishedAt": "2026-12-09T10:00:00",
+          "openedAt": "2026-12-10T08:00:00",
+          "closedAt": "2026-12-10T18:00:00",
+          "cancelledAt": null
+        },
+        "positions": [
+          {
+            "positionId": "<position-uuid>",
+            "positionName": "President",
+            "positionDescription": "Leads the student council",
+            "assignedAt": "2026-12-09T12:00:00"
+          }
+        ],
+        "resultsPublished": true
+      }
+    ],
+    "publishedResults": [
+      {
+        "electionId": "<election-uuid>",
+        "electionTitle": "Student Council Election",
+        "electionStatus": "COMPLETED",
+        "resultStatus": "PUBLISHED",
+        "verifiedAt": "2026-12-18T10:00:00",
+        "publishedAt": "2026-12-18T11:00:00",
+        "positions": [
+          {
+            "positionId": "<position-uuid>",
+            "positionName": "President",
+            "totalVotes": 120,
+            "hasWinner": true,
+            "isTie": false,
+            "winner": {
+              "contestantId": "<application-uuid>",
+              "candidateName": "Ada Lovelace",
+              "votes": 75,
+              "percentage": 62.50,
+              "rank": 1
+            },
+            "candidates": [
+              {
+                "contestantId": "<application-uuid>",
+                "candidateName": "Ada Lovelace",
+                "votes": 75,
+                "percentage": 62.50,
+                "rank": 1
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "timestamp": "2026-12-19T08:25:00"
+}
+```
+
+## Password recovery
+
+Password recovery is available to students, contestants, and administrators through two public endpoints. Only a SHA-256 hash of each single-use reset token is stored in the database; raw tokens and passwords are never persisted or logged.
+
+### Request password reset
+
+`POST {{baseUrl}}/api/auth/forgot-password` — public; `application/json`
+
+```json
+{
+  "email": "ada@example.edu"
+}
+```
+
+The email address is trimmed and lowercased. To prevent account enumeration, this endpoint always returns the same generic `200 OK` response whether or not an account exists or what status it has.
+
+When a matching account exists (and has not exceeded the per-window request cap), any previous active reset tokens for that user are invalidated, a new single-use token is issued, and a password reset email containing the reset link and token is queued asynchronously through the background SMTP email queue.
+
+Expected status: `200 OK`.
+
+```json
+{
+  "success": true,
+  "message": "If an account with that email address exists, password reset instructions have been sent.",
+  "data": null,
+  "timestamp": "2026-12-19T08:30:00"
+}
+```
+
+### Reset password
+
+`POST {{baseUrl}}/api/auth/reset-password` — public; `application/json`
+
+```json
+{
+  "token": "<reset-token-from-email>",
+  "newPassword": "NewSecurePassword123!",
+  "confirmPassword": "NewSecurePassword123!"
+}
+```
+
+`newPassword` must be 8–72 characters (at most 72 UTF-8 bytes) and match `confirmPassword`. Invalid, expired, superseded, or already-used tokens return `400 Bad Request` with a generic error (`"Password reset token is invalid or has expired."`). Concurrent attempts with the same token are serialized with a database write lock so only one request can consume it.
+
+Completing a password reset updates only the password hash; it does not activate `PENDING` accounts or alter user roles or account status.
+
+Expected status: `200 OK`.
+
+```json
+{
+  "success": true,
+  "message": "Password has been reset successfully.",
+  "data": null,
+  "timestamp": "2026-12-19T08:35:00"
+}
+```
+
+Optional environment variables for password recovery:
+
+```text
+PASSWORD_RESET_TOKEN_EXPIRATION_MINUTES=30
+PASSWORD_RESET_URL_BASE=http://localhost:3000/reset-password
+PASSWORD_RESET_MAX_REQUESTS_PER_WINDOW=5
+PASSWORD_RESET_RATE_LIMIT_WINDOW_MINUTES=15
+```
 
 ## Common errors
 
