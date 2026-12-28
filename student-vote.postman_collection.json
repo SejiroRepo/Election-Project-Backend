@@ -234,7 +234,7 @@
       "name": "Administrators",
       "item": [
         {
-          "name": "Create administrator",
+          "name": "Create admin - student reviewer",
           "request": {
             "method": "POST",
             "header": [
@@ -245,7 +245,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"firstName\": \"Jordan\",\n  \"lastName\": \"Admin\",\n  \"email\": \"jordan.admin@example.edu\",\n  \"roles\": [\"ADMIN\"],\n  \"permissions\": [\"STUDENT_VIEW\", \"STUDENT_APPROVE\", \"STUDENT_REJECT\", \"CONTESTANT_APPROVE\", \"CONTESTANT_REJECT\", \"ELECTION_CATEGORY_VIEW\", \"ELECTION_CATEGORY_CREATE\"]\n}",
+              "raw": "{\n  \"firstName\": \"Sam\",\n  \"lastName\": \"StudentReviewer\",\n  \"email\": \"student.reviewer@example.edu\",\n  \"roles\": [\"ADMIN\"],\n  \"permissions\": [\"STUDENT_VIEW\", \"STUDENT_APPROVE\", \"STUDENT_REJECT\"]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -262,7 +262,71 @@
                 "admins"
               ]
             },
-            "description": "Requires a SUPER_ADMIN Bearer token. roles and permissions are optional enum arrays; valid role names are STUDENT, CONTESTANT, ADMIN, SUPER_ADMIN. Expected 201 response: {\"success\":true,\"message\":\"Administrator created successfully\",\"data\":{\"id\":\"<uuid>\",\"firstName\":\"Jordan\",\"lastName\":\"Admin\",\"email\":\"jordan.admin@example.edu\",\"roles\":[\"ADMIN\"],\"permissions\":[\"STUDENT_VIEW\"],\"accountStatus\":\"ACTIVE\",\"temporaryPassword\":\"<generated password>\",\"passwordChangeRequired\":true},\"timestamp\":\"<ISO date-time>\"}. Treat temporaryPassword as a credential."
+            "description": "Requires a SUPER_ADMIN Bearer token. Creates an ADMIN with student registration review permissions. Only ADMIN can be assigned through this endpoint; do not send SUPER_ADMIN or other roles. Change the email before sending if this example was already used. Expected 201 response: {\"success\":true,\"message\":\"Administrator created successfully\",\"data\":{\"id\":\"<uuid>\",\"firstName\":\"Sam\",\"lastName\":\"StudentReviewer\",\"email\":\"student.reviewer@example.edu\",\"roles\":[\"ADMIN\"],\"permissions\":[\"STUDENT_VIEW\",\"STUDENT_APPROVE\",\"STUDENT_REJECT\"],\"accountStatus\":\"ACTIVE\",\"temporaryPassword\":\"<generated password>\",\"passwordChangeRequired\":true},\"timestamp\":\"<ISO date-time>\"}. Treat temporaryPassword as a credential."
+          }
+        },
+        {
+          "name": "Create admin - contestant reviewer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Casey\",\n  \"lastName\": \"ContestantReviewer\",\n  \"email\": \"contestant.reviewer@example.edu\",\n  \"roles\": [\"ADMIN\"],\n  \"permissions\": [\"CONTESTANT_VIEW\", \"CONTESTANT_APPROVE\", \"CONTESTANT_REJECT\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admins",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admins"
+              ]
+            },
+            "description": "Requires a SUPER_ADMIN Bearer token. Creates an ADMIN with contestant application review permissions. Only ADMIN can be assigned through this endpoint. Change the email before sending if this example was already used. Expected 201 response contains roles: [\"ADMIN\"], permissions: [\"CONTESTANT_VIEW\",\"CONTESTANT_APPROVE\",\"CONTESTANT_REJECT\"], accountStatus: \"ACTIVE\", a generated temporaryPassword, and passwordChangeRequired: true."
+          }
+        },
+        {
+          "name": "Create admin - election operator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Taylor\",\n  \"lastName\": \"ElectionOperator\",\n  \"email\": \"election.operator@example.edu\",\n  \"roles\": [\"ADMIN\"],\n  \"permissions\": [\"ELECTION_VIEW\", \"ELECTION_CREATE\", \"ELECTION_UPDATE\", \"ELECTION_PUBLISH\", \"ELECTION_OPEN\", \"ELECTION_CLOSE\", \"ELECTION_CATEGORY_VIEW\", \"ELECTION_CATEGORY_CREATE\", \"ELECTION_POSITION_CREATE\", \"ELECTION_CANDIDATE_ASSIGN\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admins",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admins"
+              ]
+            },
+            "description": "Requires a SUPER_ADMIN Bearer token. Creates an ADMIN with election operation permissions. Only ADMIN can be assigned through this endpoint. Change the email before sending if this example was already used. Expected 201 response contains roles: [\"ADMIN\"], the requested permissions, accountStatus: \"ACTIVE\", a generated temporaryPassword, and passwordChangeRequired: true."
           }
         }
       ]
@@ -391,6 +455,59 @@
       "name": "Contestant review",
       "item": [
         {
+          "name": "Student applies for contestant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"electionCategoryId\": \"{{categoryId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/contestants/apply",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "contestants",
+                "apply"
+              ]
+            },
+            "description": "Requires a Bearer token for an ACTIVE STUDENT with CONTESTANT_APPLY. Set categoryId to an existing election category UUID. Expected 201 response includes data.id (the application UUID); this request saves it as contestantId for the approval request. Use a student who has not already applied."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Application submitted', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.test('Response includes application ID', function () {",
+                  "    pm.expect(body.data).to.have.property('id');",
+                  "  });",
+                  "  if (body.data && body.data.id) pm.collectionVariables.set('contestantId', body.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Approve contestant application",
           "request": {
             "method": "PATCH",
@@ -407,7 +524,7 @@
                 "approve"
               ]
             },
-            "description": "Requires ADMIN or SUPER_ADMIN with CONTESTANT_APPROVE. No request body. Set contestantId to an existing contestant application UUID (available as contestantApplication.id on a student detail where one exists). Expected 200 response: {\"success\":true,\"message\":\"Contestant application approved\",\"data\":{\"id\":\"<uuid>\",\"userId\":\"<uuid>\",\"status\":\"APPROVED\",\"electionCategory\":{\"id\":\"<uuid>\",\"name\":\"President\"},\"submittedAt\":\"<ISO date-time>\",\"reviewedAt\":\"<ISO date-time>\",\"reviewedBy\":{\"id\":\"<uuid>\",\"firstName\":\"Admin\",\"lastName\":\"User\",\"displayName\":\"Admin User\"},\"rejectionReason\":null},\"timestamp\":\"<ISO date-time>\"}."
+            "description": "Requires an ADMIN or SUPER_ADMIN Bearer token with CONTESTANT_APPROVE. No request body. Run Student applies for contestant first (or set contestantId to an existing contestant application UUID), then run Admin login to replace the student token. Expected 200 response: {\"success\":true,\"message\":\"Contestant application approved\",\"data\":{\"id\":\"<uuid>\",\"userId\":\"<uuid>\",\"status\":\"APPROVED\",\"electionCategory\":{\"id\":\"<uuid>\",\"name\":\"President\"},\"submittedAt\":\"<ISO date-time>\",\"reviewedAt\":\"<ISO date-time>\",\"reviewedBy\":{\"id\":\"<uuid>\",\"firstName\":\"Admin\",\"lastName\":\"User\",\"displayName\":\"Admin User\"},\"rejectionReason\":null},\"timestamp\":\"<ISO date-time>\"}."
           }
         },
         {

@@ -2,6 +2,14 @@
 
 The importable Postman collection is [student-vote.postman_collection.json](./student-vote.postman_collection.json). It contains existing requests and can be extended with the election endpoints documented below.
 
+## Backend/frontend configuration
+
+The backend loads `FRONTEND_URL` from the root `.env` file through Spring Boot's existing configuration import. Set it locally to `http://localhost:3000`; production deployments must provide the deployed frontend's exact origin, such as `https://your-actual-frontend-domain.com`. The production Docker image activates the `prod` profile and refuses a loopback frontend origin.
+
+CORS allows that origin, the API's HTTP methods, and `Authorization`/`Content-Type` headers. The API uses stateless Bearer-token authentication, so cross-origin cookie credentials are not enabled. The optional `PASSWORD_RESET_URL_BASE` should also point to the deployed frontend's reset-password page when set explicitly; otherwise it is derived from `FRONTEND_URL`.
+
+Do not pass database credentials, JWT secrets, or other backend-only variables to frontend builds.
+
 ## Import and configure
 
 1. In Postman, choose **Import** and select `student-vote.postman_collection.json`.
@@ -16,24 +24,24 @@ The login endpoints, password recovery endpoints, and health check are public. A
 
 | Method | Path | Access |
 | --- | --- | --- |
-| POST | `/api/auth/student-register` | Public |
+<!-- | POST | `/api/auth/student-register` | Public |
 | POST | `/api/auth/student-login` | Public |
-| POST | `/api/auth/admin-login` | Public |
-| POST | `/api/auth/forgot-password` | Public |
+| POST | `/api/auth/admin-login` | Public | -->
+<!-- | POST | `/api/auth/forgot-password` | Public | -->
 | POST | `/api/auth/reset-password` | Public |
-| PUT | `/api/auth/change-password` | Authenticated |
-| POST | `/api/admins` | `SUPER_ADMIN` |
-| GET | `/api/admin/users` | `STUDENT_VIEW` |
-| GET | `/api/admin/users/{userId}` | `STUDENT_VIEW` |
-| PATCH | `/api/admin/users/{userId}/approve` | `STUDENT_APPROVE` |
-| PATCH | `/api/admin/users/{userId}/reject` | `STUDENT_REJECT` |
+<!-- | PUT | `/api/auth/change-password` | Authenticated | -->
+<!-- | POST | `/api/admins` | `SUPER_ADMIN` | -->
+<!-- | GET | `/api/admin/users` | `STUDENT_VIEW` | -->
+<!-- | GET | `/api/admin/users/{userId}` | `STUDENT_VIEW` | -->
+<!-- | PATCH | `/api/admin/users/{userId}/approve` | `STUDENT_APPROVE` | -->
+<!-- | PATCH | `/api/admin/users/{userId}/reject` | `STUDENT_REJECT` | -->
 | PATCH | `/api/admin/contestants/{contestantId}/approve` | `CONTESTANT_APPROVE` |
 | PATCH | `/api/admin/contestants/{contestantId}/reject` | `CONTESTANT_REJECT` |
 | POST | `/api/contestants/apply` | `STUDENT` + `CONTESTANT_APPLY` |
 | GET | `/api/contestants/my-application` | `STUDENT` + (`CONTESTANT_APPLY` or `CONTESTANT_VIEW`) |
 | GET | `/api/contestants/dashboard` | `CONTESTANT` + `CONTESTANT_VIEW` + `DASHBOARD_VIEW` |
-| GET | `/api/election-categories` | `ELECTION_CATEGORY_VIEW` |
-| POST | `/api/admin/election-categories` | `ELECTION_CATEGORY_CREATE` |
+<!-- | GET | `/api/election-categories` | `ELECTION_CATEGORY_VIEW` | -->
+<!-- | POST | `/api/admin/election-categories` | `ELECTION_CATEGORY_CREATE` | -->
 | GET | `/api/elections` | `ELECTION_VIEW` |
 | GET | `/api/elections/{electionId}` | `ELECTION_VIEW` |
 | POST | `/api/admin/elections` | `ELECTION_CREATE` |
@@ -189,25 +197,58 @@ The new password must be 8–72 characters and match `confirmPassword`. Expected
 
 `POST {{baseUrl}}/api/admins` — `SUPER_ADMIN`; `application/json`
 
+This endpoint must be called by an authenticated `SUPER_ADMIN`. Newly created accounts can only be assigned the `ADMIN` role; the endpoint rejects `SUPER_ADMIN` and other roles. Give each administrator a different access profile by supplying the required permission names. `roles` and `permissions` are optional; if omitted, the account receives the `ADMIN` role and no additional permissions.
+
+Example permission profiles:
+
+**Student registration reviewer**
+
 ```json
 {
-  "firstName": "Jordan",
-  "lastName": "Admin",
-  "email": "jordan.admin@example.edu",
+  "firstName": "Sam",
+  "lastName": "StudentReviewer",
+  "email": "student.reviewer@example.edu",
+  "roles": ["ADMIN"],
+  "permissions": ["STUDENT_VIEW", "STUDENT_APPROVE", "STUDENT_REJECT"]
+}
+```
+
+**Contestant application reviewer**
+
+```json
+{
+  "firstName": "Casey",
+  "lastName": "ContestantReviewer",
+  "email": "contestant.reviewer@example.edu",
+  "roles": ["ADMIN"],
+  "permissions": ["CONTESTANT_VIEW", "CONTESTANT_APPROVE", "CONTESTANT_REJECT"]
+}
+```
+
+**Election operator**
+
+```json
+{
+  "firstName": "Taylor",
+  "lastName": "ElectionOperator",
+  "email": "election.operator@example.edu",
   "roles": ["ADMIN"],
   "permissions": [
-    "STUDENT_VIEW",
-    "STUDENT_APPROVE",
-    "STUDENT_REJECT",
-    "CONTESTANT_APPROVE",
-    "CONTESTANT_REJECT",
+    "ELECTION_VIEW",
+    "ELECTION_CREATE",
+    "ELECTION_UPDATE",
+    "ELECTION_PUBLISH",
+    "ELECTION_OPEN",
+    "ELECTION_CLOSE",
     "ELECTION_CATEGORY_VIEW",
-    "ELECTION_CATEGORY_CREATE"
+    "ELECTION_CATEGORY_CREATE",
+    "ELECTION_POSITION_CREATE",
+    "ELECTION_CANDIDATE_ASSIGN"
   ]
 }
 ```
 
-`roles` and `permissions` are optional arrays. Valid role names are `STUDENT`, `CONTESTANT`, `ADMIN`, and `SUPER_ADMIN`; permission names must be valid application permissions. Expected status: `201 Created`.
+Permission names are defined by the application; use the relevant `PermissionName` values. Expected status: `201 Created`.
 
 ```json
 {
@@ -215,11 +256,11 @@ The new password must be 8–72 characters and match `confirmPassword`. Expected
   "message": "Administrator created successfully",
   "data": {
     "id": "<uuid>",
-    "firstName": "Jordan",
-    "lastName": "Admin",
-    "email": "jordan.admin@example.edu",
+    "firstName": "Sam",
+    "lastName": "StudentReviewer",
+    "email": "student.reviewer@example.edu",
     "roles": ["ADMIN"],
-    "permissions": ["STUDENT_VIEW"],
+    "permissions": ["STUDENT_VIEW", "STUDENT_APPROVE", "STUDENT_REJECT"],
     "accountStatus": "ACTIVE",
     "temporaryPassword": "<generated-password>",
     "passwordChangeRequired": true
@@ -350,7 +391,7 @@ Expected status: `200 OK`.
 
 `PATCH {{baseUrl}}/api/admin/contestants/{{contestantId}}/approve` — `CONTESTANT_APPROVE`; no request body.
 
-`contestantId` must be an existing contestant application UUID. Expected status: `200 OK`.
+`contestantId` must be an existing contestant application UUID. In the Postman collection, **Student applies for contestant** saves the returned application ID to `contestantId`. Before approving, run **Admin login** so the shared `token` collection variable contains the admin token rather than the student's token. Expected status: `200 OK`.
 
 ```json
 {
@@ -836,6 +877,8 @@ Contestant self-service endpoints derive the requester strictly from the JWT-aut
   "electionCategoryId": "<election-category-uuid>"
 }
 ```
+
+For the Postman flow, set the collection variable `categoryId` to an existing election category UUID, run **Student login**, then **Student applies for contestant**. That request stores the returned application ID in `contestantId`. Run **Admin login** to replace the shared token, then **Approve contestant application**. The admin account must have `CONTESTANT_APPROVE`.
 
 Only students with an `ACTIVE` account can apply. `PENDING`, `SUSPENDED`, and `REJECTED` students are denied. Duplicate applications (whether `PENDING`, `APPROVED`, or `REJECTED`) return `409 Conflict`.
 

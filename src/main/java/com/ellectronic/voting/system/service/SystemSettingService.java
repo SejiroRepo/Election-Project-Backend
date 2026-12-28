@@ -96,7 +96,7 @@ public class SystemSettingService {
         saved.getId(),
         null,
         AuditOutcome.SUCCESS,
-        "key=" + key.name() + ", value=" + normalizedValue
+        "key=" + key.name() + ", value=" + normalizedValue 
       );
     }
 

@@ -6,11 +6,16 @@ import com.ellectronic.voting.security.filter.PasswordChangeRequiredFilter;
 import com.ellectronic.voting.security.handler.CustomAccessDeniedHandler;
 import com.ellectronic.voting.security.handler.CustomAuthenticationEntryPoint;
 import com.ellectronic.voting.security.user.AccountStatusUserDetailsChecker;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -24,10 +29,37 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+import java.util.Arrays;
+import java.util.List;
+
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
+@EnableConfigurationProperties(FrontendProperties.class)
 public class SecurityConfig {
+
+  @Bean
+  public CorsConfigurationSource corsConfigurationSource(
+    FrontendProperties frontendProperties,
+    Environment environment
+  ) {
+    boolean productionProfile = Arrays.stream(environment.getActiveProfiles())
+      .anyMatch(profile -> profile.equalsIgnoreCase("prod") || profile.equalsIgnoreCase("production"));
+    if (productionProfile && frontendProperties.isLoopbackOrigin()) {
+      throw new IllegalStateException("FRONTEND_URL must not use a loopback origin in production.");
+    }
+
+    CorsConfiguration configuration = new CorsConfiguration();
+    configuration.setAllowedOrigins(List.of(frontendProperties.url()));
+    configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+    configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+    configuration.setAllowCredentials(false);
+    configuration.setMaxAge(3600L);
+
+    UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+    source.registerCorsConfiguration("/**", configuration);
+    return source;
+  }
 
   @Bean
   public PasswordEncoder passwordEncoder() {
@@ -75,6 +107,7 @@ public class SecurityConfig {
   @Bean
   public SecurityFilterChain securityFilterChain(
     HttpSecurity http,
+    CorsConfigurationSource corsConfigurationSource,
     JwtAuthenticationFilter jwtAuthenticationFilter,
     PasswordChangeRequiredFilter passwordChangeRequiredFilter,
     MaintenanceModeFilter maintenanceModeFilter,
@@ -84,6 +117,7 @@ public class SecurityConfig {
 
     http
       .csrf(csrf -> csrf.disable())
+      .cors(cors -> cors.configurationSource(corsConfigurationSource))
       .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
       .formLogin(form -> form.disable())
       .httpBasic(basic -> basic.disable())

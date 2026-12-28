@@ -25,6 +25,9 @@ FROM eclipse-temurin:21-jre
 
 WORKDIR /app
 
+# The production container must receive FRONTEND_URL from its deployment environment.
+ENV SPRING_PROFILES_ACTIVE=prod
+
 # Copy generated JAR
 COPY --from=build /app/target/*.jar app.jar
 

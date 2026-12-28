@@ -40,22 +40,6 @@ public class EmailNotificationService {
     EmailQueueService emailQueueService,
     UserRepository userRepository,
     ElectionRepository electionRepository,
-    ElectionParticipationRepository participationRepository
-  ) {
-    this(
-      emailQueueService,
-      userRepository,
-      electionRepository,
-      participationRepository,
-      new PasswordResetEmailContentBuilder("http://localhost:3000/reset-password")
-    );
-  }
-
-  @Autowired
-  public EmailNotificationService(
-    EmailQueueService emailQueueService,
-    UserRepository userRepository,
-    ElectionRepository electionRepository,
     ElectionParticipationRepository participationRepository,
     PasswordResetEmailContentBuilder passwordResetEmailContentBuilder
   ) {

@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 
 @Component
 public class PasswordResetEmailContentBuilder {
@@ -16,11 +17,12 @@ public class PasswordResetEmailContentBuilder {
   private final String resetUrlBase;
 
   public PasswordResetEmailContentBuilder(
-    @Value("${app.password-reset.reset-url-base:http://localhost:3000/reset-password}") String resetUrlBase
+    @Value("${app.password-reset.reset-url-base}") String resetUrlBase
   ) {
-    this.resetUrlBase = resetUrlBase == null || resetUrlBase.isBlank()
-      ? "http://localhost:3000/reset-password"
-      : resetUrlBase.trim();
+    this.resetUrlBase = Objects.requireNonNull(resetUrlBase, "Password reset URL must be configured.").trim();
+    if (this.resetUrlBase.isBlank()) {
+      throw new IllegalArgumentException("Password reset URL must be configured.");
+    }
   }
 
   public EmailMessage build(PasswordResetRequestedEvent event) {
