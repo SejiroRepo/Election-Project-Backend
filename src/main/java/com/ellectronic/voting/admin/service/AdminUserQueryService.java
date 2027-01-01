@@ -45,8 +45,23 @@ public class AdminUserQueryService {
     String sortBy,
     String direction
   ) {
+    return listStudents(status, null, page, size, sortBy, direction);
+  }
+
+  @Transactional(readOnly = true)
+  public PageResponse<AdminUserSummaryResponse> listStudents(
+    AccountStatus status,
+    String search,
+    Integer page,
+    Integer size,
+    String sortBy,
+    String direction
+  ) {
     Page<AdminUserSummaryResponse> results = userRepository
-      .findAll(UserSpecifications.registeredStudents(status), AdminPageRequests.of(page, size, sortBy, direction))
+      .findAll(
+        UserSpecifications.registeredStudents(status, search),
+        AdminPageRequests.of(page, size, sortBy, direction)
+      )
       .map(AdminUserSummaryResponse::from);
     return PageResponse.from(results);
   }

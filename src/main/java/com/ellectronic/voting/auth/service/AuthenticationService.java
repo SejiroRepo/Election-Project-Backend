@@ -15,6 +15,7 @@ import com.ellectronic.voting.common.exception.ResourceNotFoundException;
 import com.ellectronic.voting.security.jwt.JwtService;
 import com.ellectronic.voting.security.service.PasswordService;
 import com.ellectronic.voting.security.user.AppUserDetails;
+import com.ellectronic.voting.security.user.AccountStatusUserDetailsChecker;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -79,6 +80,7 @@ public class AuthenticationService {
     PasswordPolicy.validate(request.newPassword());
 
     user.setPasswordHash(passwordService.encode(request.newPassword()));
+    user.setPasswordLoginEnabled(true);
     user.setPasswordChangeRequired(false);
     userRepository.save(user);
   }
@@ -98,6 +100,12 @@ public class AuthenticationService {
   private LoginResponse issueToken(AppUserDetails principal) {
     String accessToken = jwtService.generateAccessToken(principal);
     return LoginResponse.bearer(accessToken, AuthenticatedUserResponse.from(principal));
+  }
+
+  public LoginResponse issueOAuthLogin(User user) {
+    AppUserDetails principal = AppUserDetails.from(user, user.getEmail());
+    new AccountStatusUserDetailsChecker().check(principal);
+    return issueToken(principal);
   }
 
   private AppUserDetails currentUser(Authentication authentication) {

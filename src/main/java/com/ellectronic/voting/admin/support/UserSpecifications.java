@@ -10,6 +10,7 @@ import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.util.UUID;
+import java.util.Locale;
 
 public final class UserSpecifications {
 
@@ -17,6 +18,10 @@ public final class UserSpecifications {
   }
 
   public static Specification<User> registeredStudents(AccountStatus status) {
+    return registeredStudents(status, null);
+  }
+
+  public static Specification<User> registeredStudents(AccountStatus status, String search) {
     return (root, query, criteriaBuilder) -> {
       if (query != null && !Long.class.equals(query.getResultType()) && !long.class.equals(query.getResultType())) {
         query.distinct(true);
@@ -36,7 +41,41 @@ public final class UserSpecifications {
         ? criteriaBuilder.conjunction()
         : criteriaBuilder.equal(root.get("accountStatus"), status);
 
-      return criteriaBuilder.and(studentPredicate, notAdministrator, statusPredicate);
+      var searchText = search == null ? null : search.trim();
+      if (searchText == null || searchText.isEmpty()) {
+        return criteriaBuilder.and(studentPredicate, notAdministrator, statusPredicate);
+      }
+
+      String pattern = "%" + searchText.toLowerCase(Locale.ROOT) + "%";
+      var matricNumberPredicate = criteriaBuilder.like(
+        criteriaBuilder.lower(root.get("matricNumber")),
+        pattern
+      );
+      var firstNamePredicate = criteriaBuilder.like(
+        criteriaBuilder.lower(root.get("firstName")),
+        pattern
+      );
+      var lastNamePredicate = criteriaBuilder.like(
+        criteriaBuilder.lower(root.get("lastName")),
+        pattern
+      );
+      var fullNamePredicate = criteriaBuilder.like(
+        criteriaBuilder.lower(
+          criteriaBuilder.concat(
+            criteriaBuilder.concat(root.get("firstName"), " "),
+            root.get("lastName")
+          )
+        ),
+        pattern
+      );
+      var searchPredicate = criteriaBuilder.or(
+        matricNumberPredicate,
+        firstNamePredicate,
+        lastNamePredicate,
+        fullNamePredicate
+      );
+
+      return criteriaBuilder.and(studentPredicate, notAdministrator, statusPredicate, searchPredicate);
     };
   }
 }

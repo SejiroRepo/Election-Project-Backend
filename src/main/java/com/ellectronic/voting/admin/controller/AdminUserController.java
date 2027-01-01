@@ -42,6 +42,7 @@ public class AdminUserController {
   @PreAuthorize(AdminAuthorizations.STUDENT_VIEW)
   public ResponseEntity<ApiResponse<PageResponse<AdminUserSummaryResponse>>> list(
     @RequestParam(required = false) AccountStatus status,
+    @RequestParam(required = false) String search,
     @RequestParam(required = false) Integer page,
     @RequestParam(required = false) Integer size,
     @RequestParam(required = false) String sortBy,
@@ -49,6 +50,7 @@ public class AdminUserController {
   ) {
     PageResponse<AdminUserSummaryResponse> response = adminUserQueryService.listStudents(
       status,
+      search,
       page,
       size,
       sortBy,

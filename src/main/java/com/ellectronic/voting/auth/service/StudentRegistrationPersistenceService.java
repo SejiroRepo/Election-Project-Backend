@@ -5,6 +5,9 @@ import com.ellectronic.voting.auth.entity.User;
 import com.ellectronic.voting.auth.repository.UserRepository;
 import com.ellectronic.voting.common.enums.AccountStatus;
 import com.ellectronic.voting.common.enums.RoleName;
+import com.ellectronic.voting.common.exception.BusinessRuleException;
+import com.ellectronic.voting.common.exception.ConflictException;
+import com.ellectronic.voting.common.exception.DuplicateResourceException;
 import com.ellectronic.voting.security.entity.Role;
 import com.ellectronic.voting.security.repository.RoleRepository;
 import com.ellectronic.voting.security.service.PasswordService;
@@ -62,6 +65,34 @@ public class StudentRegistrationPersistenceService {
 
     documentRepository.saveAndFlush(studentDocument);
 
+    return savedStudent;
+
+  }
+
+  @Transactional
+  public User completeOAuthProfile(java.util.UUID userId, String matricNumber, StoredFile storedFile) {
+    User student = userRepository.findByIdForUpdate(userId)
+      .orElseThrow(() -> new BusinessRuleException("The OAuth student registration is no longer available."));
+
+    if (!student.hasRole(RoleName.STUDENT) || student.getAccountStatus() != AccountStatus.PENDING) {
+      throw new ConflictException("Only pending student registrations can be completed.");
+    }
+    if (student.getMatricNumber() != null || documentRepository.existsByUserId(userId)) {
+      throw new ConflictException("Student verification has already been submitted.");
+    }
+    if (userRepository.existsByMatricNumber(matricNumber)) {
+      throw new DuplicateResourceException("An account with this matric number already exists.");
+    }
+
+    student.setMatricNumber(matricNumber);
+    User savedStudent = userRepository.saveAndFlush(student);
+    documentRepository.saveAndFlush(new StudentVerificationDocument(
+      savedStudent,
+      storedFile.provider(),
+      storedFile.storageKey(),
+      storedFile.contentType(),
+      storedFile.size()
+    ));
     return savedStudent;
   }
 

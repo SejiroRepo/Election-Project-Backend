@@ -149,6 +149,7 @@ public class PasswordRecoveryService {
     passwordResetTokenRepository.saveAndFlush(resetToken);
 
     user.setPasswordHash(passwordService.encode(request.newPassword()));
+    user.setPasswordLoginEnabled(true);
     userRepository.save(user);
 
     log.info("Password reset completed for user {}", user.getId());

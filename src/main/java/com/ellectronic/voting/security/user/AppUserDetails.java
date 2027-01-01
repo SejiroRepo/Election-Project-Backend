@@ -87,7 +87,7 @@ public final class AppUserDetails implements UserDetails {
     return new AppUserDetails(
       user.getId(),
       username,
-      user.getPasswordHash(),
+      user.isPasswordLoginEnabled() ? user.getPasswordHash() : null,
       user.getFirstName(),
       user.getLastName(),
       user.getEmail(),

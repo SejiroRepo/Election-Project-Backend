@@ -6,7 +6,9 @@ The importable Postman collection is [student-vote.postman_collection.json](./st
 
 The backend loads `FRONTEND_URL` from the root `.env` file through Spring Boot's existing configuration import. Set it locally to `http://localhost:3000`; production deployments must provide the deployed frontend's exact origin, such as `https://your-actual-frontend-domain.com`. The production Docker image activates the `prod` profile and refuses a loopback frontend origin.
 
-CORS allows that origin, the API's HTTP methods, and `Authorization`/`Content-Type` headers. The API uses stateless Bearer-token authentication, so cross-origin cookie credentials are not enabled. The optional `PASSWORD_RESET_URL_BASE` should also point to the deployed frontend's reset-password page when set explicitly; otherwise it is derived from `FRONTEND_URL`.
+CORS allows only that origin, the API's HTTP methods, and `Authorization`/`Content-Type` headers. Bearer authentication remains stateless; short-lived server-side cookies are enabled only for OAuth state and provider-link flows. The optional `PASSWORD_RESET_URL_BASE` should also point to the deployed frontend's reset-password page when set explicitly; otherwise it is derived from `FRONTEND_URL`.
+
+Google and Apple OAuth setup, callback URIs, environment variables, and the secure frontend handoff are documented in [OAUTH_SETUP.md](./OAUTH_SETUP.md).
 
 Do not pass database credentials, JWT secrets, or other backend-only variables to frontend builds.
 
@@ -24,6 +26,13 @@ The login endpoints, password recovery endpoints, and health check are public. A
 
 | Method | Path | Access |
 | --- | --- | --- |
+| GET | `/oauth2/authorization/google` | Public |
+| GET | `/oauth2/authorization/apple` | Public |
+| POST | `/api/auth/oauth2/exchange` | Public; one-time code |
+| POST | `/api/auth/oauth2/complete-registration` | Public; short-lived registration code |
+| GET | `/api/auth/oauth2/providers` | Authenticated |
+| POST | `/api/auth/oauth2/providers/{provider}/link` | Authenticated |
+| DELETE | `/api/auth/oauth2/providers/{provider}` | Authenticated |
 <!-- | POST | `/api/auth/student-register` | Public |
 | POST | `/api/auth/student-login` | Public |
 | POST | `/api/auth/admin-login` | Public | -->
@@ -31,10 +40,11 @@ The login endpoints, password recovery endpoints, and health check are public. A
 | POST | `/api/auth/reset-password` | Public |
 <!-- | PUT | `/api/auth/change-password` | Authenticated | -->
 <!-- | POST | `/api/admins` | `SUPER_ADMIN` | -->
-<!-- | GET | `/api/admin/users` | `STUDENT_VIEW` | -->
+| GET | `/api/admin/users` | `STUDENT_VIEW` |
 <!-- | GET | `/api/admin/users/{userId}` | `STUDENT_VIEW` | -->
 <!-- | PATCH | `/api/admin/users/{userId}/approve` | `STUDENT_APPROVE` | -->
 <!-- | PATCH | `/api/admin/users/{userId}/reject` | `STUDENT_REJECT` | -->
+| POST | `/api/admin/contestants?studentId={studentId}` | `CONTESTANT_APPROVE` |
 | PATCH | `/api/admin/contestants/{contestantId}/approve` | `CONTESTANT_APPROVE` |
 | PATCH | `/api/admin/contestants/{contestantId}/reject` | `CONTESTANT_REJECT` |
 | POST | `/api/contestants/apply` | `STUDENT` + `CONTESTANT_APPLY` |
@@ -280,12 +290,22 @@ Optional query parameters:
 | Parameter | Values / default |
 | --- | --- |
 | `status` | `PENDING`, `ACTIVE`, `SUSPENDED`, or `REJECTED` |
+| `search` | Partial, case-insensitive matriculation number or student first/last/full name |
 | `page` | Zero-based; defaults to `0` |
 | `size` | Defaults to `20`; capped at `50` |
 | `sortBy` | `createdAt`, `updatedAt`, `firstName`, `lastName`, `matricNumber`, `email`, or `accountStatus`; defaults to `createdAt` |
 | `direction` | `ASC` or `DESC`; defaults to `DESC` |
 
 Example: `GET {{baseUrl}}/api/admin/users?status=PENDING&page=0&size=20&sortBy=createdAt&direction=DESC`
+
+Search examples:
+
+- Matriculation number: `GET {{baseUrl}}/api/admin/users?search=STU/2026/001`
+- Partial name: `GET {{baseUrl}}/api/admin/users?search=Ada`
+- Full name: `GET {{baseUrl}}/api/admin/users?search=Ada%20Lovelace`
+- Combined status and search: `GET {{baseUrl}}/api/admin/users?status=ACTIVE&search=Ada`
+
+Whitespace-only search values are treated as no search filter. Combining `status` and `search` applies both filters: the status must match and the matriculation number or name must match.
 
 Expected status: `200 OK`.
 
@@ -387,7 +407,45 @@ Expected status: `200 OK`.
 
 `reason` is optional and limited to 500 characters. Expected status: `200 OK`; response structure is the same as **Approve student**, with `message` set to `"Student registration rejected"` and `data.accountStatus` set to `"REJECTED"`.
 
-### 10. Approve contestant application
+### 10. Create contestant application for a student
+
+`POST {{baseUrl}}/api/admin/contestants?studentId={{userId}}` — `CONTESTANT_APPROVE`; `application/json`
+
+Use the UUID of an existing student account as `studentId`. The request body accepts only the election category UUID:
+
+```json
+{
+  "categoryId": "<election-category-uuid>"
+}
+```
+
+The student must have the `STUDENT` role and an `ACTIVE` account. The operation is rejected if the category is missing, the student is missing or not eligible, or the student already has a contestant application. On success, the application is created with `APPROVED` status and the `CONTESTANT` role is assigned while preserving existing roles.
+
+Expected status: `200 OK`.
+
+```json
+{
+  "success": true,
+  "message": "Contestant application created and contestant role assigned",
+  "data": {
+    "studentId": "<uuid>",
+    "studentName": "Ada Lovelace",
+    "matricNumber": "STU/2026/001",
+    "contestantApplicationId": "<uuid>",
+    "electionCategory": {
+      "id": "<uuid>",
+      "name": "President"
+    },
+    "status": "APPROVED",
+    "contestantRoleAssigned": true
+  },
+  "timestamp": "2026-12-04T06:30:00"
+}
+```
+
+The application creation and role assignment are committed in one database transaction. The existing unique constraint on `contestant_applications.user_id` also prevents duplicate applications during concurrent requests.
+
+### 11. Approve contestant application
 
 `PATCH {{baseUrl}}/api/admin/contestants/{{contestantId}}/approve` — `CONTESTANT_APPROVE`; no request body.
 
@@ -419,7 +477,7 @@ Expected status: `200 OK`.
 }
 ```
 
-### 11. Reject contestant application
+### 12. Reject contestant application
 
 `PATCH {{baseUrl}}/api/admin/contestants/{{contestantId}}/reject` — `CONTESTANT_REJECT`; `application/json` body is optional.
 
@@ -431,7 +489,7 @@ Expected status: `200 OK`.
 
 `reason` is optional and limited to 500 characters. Expected status: `200 OK`; response structure is the same as **Approve contestant application**, with `message` set to `"Contestant application rejected"`, `data.status` set to `"REJECTED"`, and `data.rejectionReason` containing the supplied reason (or `null`).
 
-### 12. List election categories
+### 13. List election categories
 
 `GET {{baseUrl}}/api/election-categories` — `ELECTION_CATEGORY_VIEW`; no request body.
 
@@ -459,7 +517,7 @@ Expected status: `200 OK`. `data` is an array and may be empty.
 }
 ```
 
-### 13. Create election category
+### 14. Create election category
 
 `POST {{baseUrl}}/api/admin/election-categories` — `ELECTION_CATEGORY_CREATE`; `application/json`
 
@@ -471,7 +529,7 @@ Expected status: `200 OK`. `data` is an array and may be empty.
 
 `name` is required and limited to 100 characters. Expected status: `201 Created`; response structure matches one category object in **List election categories**.
 
-### 14. Create election
+### 15. Create election
 
 `POST {{baseUrl}}/api/admin/elections` — `ELECTION_CREATE`; `application/json`
 
@@ -487,7 +545,7 @@ Expected status: `200 OK`. `data` is an array and may be empty.
 
 The title, start date, end date, and at least one category are required. The new election starts in `DRAFT` status. Expected status: `201 Created`.
 
-### 15. List elections
+### 16. List elections
 
 `GET {{baseUrl}}/api/elections` — `ELECTION_VIEW`
 
@@ -503,13 +561,13 @@ Optional query parameters:
 
 Draft elections are omitted for students and contestants. Administrators and super administrators may view them.
 
-### 16. Get election
+### 17. Get election
 
 `GET {{baseUrl}}/api/elections/{{electionId}}` — `ELECTION_VIEW`
 
 Returns the election configuration, lifecycle status, associated categories, creator, updater, and lifecycle timestamps.
 
-### 17. Update election
+### 18. Update election
 
 `PATCH {{baseUrl}}/api/admin/elections/{{electionId}}` — `ELECTION_UPDATE`; `application/json`
 
@@ -525,31 +583,31 @@ Returns the election configuration, lifecycle status, associated categories, cre
 
 Fields are optional for partial updates. Only draft or published elections can be updated. The status, administrator identity, and timestamps cannot be supplied by the client.
 
-### 18. Publish election
+### 19. Publish election
 
 `PATCH {{baseUrl}}/api/admin/elections/{{electionId}}/publish` — `ELECTION_PUBLISH`; no request body.
 
 Only drafts with a future start date can be published.
 
-### 19. Open election
+### 20. Open election
 
 `PATCH {{baseUrl}}/api/admin/elections/{{electionId}}/open` — `ELECTION_OPEN`; no request body.
 
 Only published elections within their configured start/end period can be opened.
 
-### 20. Close election
+### 21. Close election
 
 `PATCH {{baseUrl}}/api/admin/elections/{{electionId}}/close` — `ELECTION_CLOSE`; no request body.
 
 Only an ongoing election can be closed.
 
-### 21. Cancel election
+### 22. Cancel election
 
 `PATCH {{baseUrl}}/api/admin/elections/{{electionId}}/cancel` — `ELECTION_CANCEL`; no request body.
 
 Draft, published, or ongoing elections can be cancelled. Completed and already cancelled elections cannot be cancelled again.
 
-### 22. Health check
+### 23. Health check
 
 `GET {{baseUrl}}/actuator/health` — public; no request body.
 

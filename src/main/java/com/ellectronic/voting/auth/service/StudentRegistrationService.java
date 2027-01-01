@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.UUID;
 
 @Service
 public class StudentRegistrationService {
@@ -124,6 +125,41 @@ public class StudentRegistrationService {
       deleteUploadedFile(storedFile);
       throw new DuplicateResourceException("An account with the supplied matric number or email already exists.");
 
+    } catch (RuntimeException exception) {
+      deleteUploadedFile(storedFile);
+      throw exception;
+    }
+  }
+
+  public StudentRegistrationResponse completeOAuthRegistration(
+    UUID userId,
+    String rawMatricNumber,
+    MultipartFile schoolIdImage
+  ) {
+    String matricNumber = normalizeMatricNumber(rawMatricNumber);
+    if (matricNumber == null || matricNumber.isBlank() || matricNumber.length() > 100
+      || !matricNumber.matches("^[A-Z0-9/-]+$")) {
+      throw new BusinessRuleException("Matric number contains invalid characters.");
+    }
+    if (userRepository.existsByMatricNumber(matricNumber)) {
+      throw new DuplicateResourceException("An account with this matric number already exists.");
+    }
+    validateSchoolIdImage(schoolIdImage);
+
+    StoredFile storedFile = fileStorageService.upload(schoolIdImage, VERIFICATION_FOLDER);
+    try {
+      User savedUser = persistenceService.completeOAuthProfile(userId, matricNumber, storedFile);
+      return new StudentRegistrationResponse(
+        savedUser.getId(),
+        savedUser.getMatricNumber(),
+        savedUser.getEmail(),
+        savedUser.getAccountStatus(),
+        savedUser.getCreatedAt(),
+        "Student verification submitted successfully. Await admin verification."
+      );
+    } catch (DataIntegrityViolationException exception) {
+      deleteUploadedFile(storedFile);
+      throw new DuplicateResourceException("An account with this matric number already exists.");
     } catch (RuntimeException exception) {
       deleteUploadedFile(storedFile);
       throw exception;

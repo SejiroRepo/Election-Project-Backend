@@ -72,6 +72,31 @@ class UserRepositoryStudentListingTest {
     assertThat(firstPage.getTotalElements()).isEqualTo(4);
   }
 
+  @Test
+  void searchesStudentsByMatriculationNameAndStatus() {
+    persistStudent("Ada", "PENDING", "ada.pending@example.com", AccountStatus.PENDING, false);
+    persistStudent("Ada", "ACTIVE", "ada.active@example.com", AccountStatus.ACTIVE, true);
+    persistStudent("John", "2024/001", "john@example.com", AccountStatus.ACTIVE, false);
+    persistStudent("Mary", "2024/002", "mary@example.com", AccountStatus.ACTIVE, false);
+
+    Page<User> firstName = userRepository.findAll(
+      UserSpecifications.registeredStudents(null, "ada"),
+      PageRequest.of(0, 10)
+    );
+    Page<User> fullName = userRepository.findAll(
+      UserSpecifications.registeredStudents(AccountStatus.ACTIVE, "john student"),
+      PageRequest.of(0, 10)
+    );
+    Page<User> matriculation = userRepository.findAll(
+      UserSpecifications.registeredStudents(AccountStatus.ACTIVE, "2024/00"),
+      PageRequest.of(0, 10)
+    );
+
+    assertThat(firstName.getContent()).extracting(User::getFirstName).containsExactlyInAnyOrder("Ada", "Ada");
+    assertThat(fullName.getContent()).extracting(User::getFirstName).containsExactly("John");
+    assertThat(matriculation.getContent()).extracting(User::getFirstName).containsExactlyInAnyOrder("John", "Mary");
+  }
+
   private void persistStudent(
     String firstName,
     String matricSuffix,

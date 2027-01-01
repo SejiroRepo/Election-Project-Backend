@@ -44,6 +44,9 @@ public class User{
   @Column(name = "password_hash", nullable = false)
   private String passwordHash;
 
+  @Column(name = "password_login_enabled")
+  private Boolean passwordLoginEnabled = true;
+
   @Column(name = "first_name", nullable = false, length = 100)
   private String firstName;
 
@@ -172,6 +175,14 @@ public class User{
 
   public void setPasswordHash(String passwordHash) {
       this.passwordHash = passwordHash;
+  }
+
+  public boolean isPasswordLoginEnabled() {
+      return passwordLoginEnabled == null || passwordLoginEnabled;
+  }
+
+  public void setPasswordLoginEnabled(boolean passwordLoginEnabled) {
+      this.passwordLoginEnabled = passwordLoginEnabled;
   }
 
   public String getFirstName() {
